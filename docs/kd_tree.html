@@ -1,0 +1,63 @@
+<h2>静的な二次元 KD-tree</h2>
+<p><code>data_structure/kd_tree.hpp</code> は、点集合の最近点、k 近傍、矩形内の列挙・個数、円内の列挙を提供します。標準 C++17 のヘッダだけで使えます。名前空間は <code>cp_spatial</code>、座標と距離の型は <code>long double</code> です。</p>
+<pre><code>#include "data_structure/kd_tree.hpp"
+namespace cs = cp_spatial;
+
+std::vector&lt;cs::KDPoint2D&gt; points{{0,0},{3,4},{0,0}};
+cs::KDTree2D tree(points);
+
+auto nearest = tree.nearest({1,0});
+if (nearest) {
+    auto id = nearest-&gt;id;
+    auto squared_distance = nearest-&gt;squared_distance;
+}
+auto other = tree.nearest(points[0], 0); // 入力 ID 0 だけを除外
+// other-&gt;id == 2。同じ座標の別 ID は残ります。
+auto neighbors = tree.k_nearest({1,0}, 2);
+auto ids = tree.range_report({0,0}, {3,4});
+auto count = tree.range_count({0,0}, {3,4});
+auto disk = tree.radius_search({0,0}, 5); // 半径5、境界を含む
+</code></pre>
+<h2>API と境界の扱い</h2>
+<table><thead><tr><th>API</th><th>返すもの・条件</th></tr></thead><tbody>
+<tr><td>KDTree2D(points)</td><td>入力順の ID を保持して構築。構築後の挿入・削除・座標変更は提供しません。</td></tr>
+<tr><td>size() / empty() / points()</td><td>点数、空かどうか、元の座標配列への const 参照。</td></tr>
+<tr><td>nearest(query, excluded_id = nullopt)</td><td>optional&lt;KDNeighbor2D&gt;。返却対象がなければ nullopt。</td></tr>
+<tr><td>k_nearest(query, k, excluded_id = nullopt)</td><td>距離の二乗、入力 ID の順に並べた近い k 点。k が対象点数を超える場合は全対象点。k=0 は空配列。</td></tr>
+<tr><td>range_report(lower, upper)</td><td>lower.x ≤ x ≤ upper.x かつ lower.y ≤ y ≤ upper.y の入力 ID。返却順は木の走査順です。</td></tr>
+<tr><td>range_count(lower, upper)</td><td>同じ閉矩形に入る点数。部分木全体を含む場合は保存した個数を加算します。</td></tr>
+<tr><td>radius_search(query, radius, excluded_id = nullopt)</td><td>閉円板に入る KDNeighbor2D を距離の二乗、入力 ID の順で返します。引数は半径であり二乗値ではありません。</td></tr>
+</tbody></table>
+<p><code>KDNeighbor2D</code> のフィールドは <code>id</code> と <code>squared_distance</code> です。同じ計算結果の距離では小さい入力 ID を優先します。重複座標も別の点として保持します。<code>excluded_id</code> は1個の入力 ID を指定でき、範囲外なら <code>out_of_range</code> です。ID 型と k は <code>std::size_t</code> を使います。</p>
+<p>矩形は閉区間です。上下端が一致する線分・1点の範囲も使えます。上下端を逆にすると <code>invalid_argument</code> です。ID の昇順が必要な場合は <code>std::sort(ids.begin(), ids.end())</code> を呼んでください。</p>
+<h2>手元の点型との併用</h2>
+<p>コンストラクタは public な <code>.x</code> と <code>.y</code> を持つ点型の vector も受け取り、座標を long double に変換します。たとえば <code>std::vector&lt;cp_geometry::Point&gt;</code> をそのまま渡せます。KD-tree 自体は幾何ヘッダに依存しません。</p>
+<pre><code>#include "geometry/base.hpp"
+#include "data_structure/kd_tree.hpp"
+std::vector&lt;cp_geometry::Point&gt; sites{{0,0},{2,1}};
+cp_spatial::KDTree2D tree(sites);
+cp_geometry::Point query{1,3};
+auto answer = tree.nearest({query.x, query.y});
+</code></pre>
+<p>グローバルな型・関数・マクロを追加しません。呼び出し側の <code>INT</code>、<code>min</code>、<code>max</code> マクロを保持します。</p>
+<h2>構築と計算量</h2>
+<p>x と y を交互に選び、中央値で点数を二分します。各ノードには部分木を囲む矩形と点数、最小の入力 ID を保存します。最近点探索では矩形までの距離を下界として、改善できる部分木を先に調べます。同距離の候補が多数ある場合も、最小 ID を使って不要な部分木を省きます。</p>
+<table><thead><tr><th>処理</th><th>計算量</th></tr></thead><tbody>
+<tr><td>構築</td><td>nth_element の平均線形時間を用いて平均 O(N log N)。保存メモリ・構築用追加メモリ O(N)、木の高さ O(log N)。</td></tr>
+<tr><td>nearest</td><td>訪問ノード数 V に対して O(V)、最悪 O(N)。</td></tr>
+<tr><td>k_nearest</td><td>返却点数 K に対して O(V log(K+1) + K log(K+1))、V ≤ N。</td></tr>
+<tr><td>矩形列挙・個数</td><td>通常の平衡二次元 KD-tree の解析では列挙 O(√N+K)、個数 O(√N)。座標の退化も含めた保守的な上界は列挙・個数とも O(N+K)。</td></tr>
+<tr><td>radius_search</td><td>O(V + K log(K+1))、V ≤ N。返却順を整えるソートを含みます。</td></tr>
+</tbody></table>
+<p>点の配置と問い合わせによっては最近点探索でも全点を訪問します。最近点を常に O(log N) で返す保証はありません。</p>
+<h2>数値と例外</h2>
+<p>入力点・問い合わせ点・矩形端点は有限値が必要です。負の半径と非有限値は <code>invalid_argument</code>。最近点・k 近傍の返却距離の二乗、または指定した半径の二乗が long double に収まらない場合は <code>overflow_error</code> です。遠い外れ値の距離がオーバーフローしても、返す点の距離が表現可能なら最近点・k 近傍を求められます。</p>
+<p>比較に固定 eps は入れず、変換後の long double で計算した二乗距離を使います。整数座標を厳密な整数演算で比較する API ではありません。丸めで同じ距離になった候補は ID 順となり、差や二乗がアンダーフローする極端に小さなスケールでは距離の区別が失われます。</p>
+<h2>関連問題・資料</h2>
+<ul>
+<li><a href="https://judge.u-aizu.ac.jp/onlinejudge/description.jsp?id=DSL_2_C&amp;lang=en">AOJ DSL_2_C — Range Search (kD Tree)</a>：閉矩形内の入力 ID を列挙する問題です。返却 ID を昇順に並べて出力します。</li>
+<li><a href="https://algs4.cs.princeton.edu/92search/">Princeton — Geometric Search</a>：交互の中央値分割と矩形検索の解析を参考にしました。</li>
+<li><a href="https://doc.cgal.org/latest/Spatial_searching/index.html">CGAL — Spatial Searching</a>：近傍検索と矩形による枝刈りの資料です。コードは本ライブラリ用に実装しています。</li>
+</ul>
+<h2>検証</h2>
+<p>最近点・k 近傍・矩形列挙・個数・円内列挙を、400 個のランダムな点集合に各60問ずつ全点探索と比較します。同距離・重複・自己 ID の除外、空集合、境界一致、テンプレート由来のマクロとの併用、例外を確認します。10 万点の同一座標・単調列・同じ x 座標の列も含みます。</p>

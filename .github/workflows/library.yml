@@ -24,6 +24,8 @@ jobs:
         run: python3 tools/check_headers.py
       - name: Offline differential and regression tests with sanitizers
         run: python3 tools/test.py --sanitize
+      - name: Check bundled submissions and include semantics
+        run: python3 tools/test_bundle.py
       - name: Build documentation
         run: python3 tools/build_docs.py
       - name: Validate links and publication allowlist

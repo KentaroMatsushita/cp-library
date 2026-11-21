@@ -1,0 +1,38 @@
+<h2>多角形に完全に含まれる最大の円</h2>
+<p>多角形の内部に中心を置くだけでなく、<strong>円全体が多角形に含まれる</strong>ように半径を最大化します。内側の点から境界までの距離を最大化する問題です。点障害物から最も遠い中心を探す「最大空円」とは制約が異なります。</p>
+<table><thead><tr><th>API</th><th>入力</th><th>計算量</th></tr></thead><tbody>
+<tr><td>maximum_inscribed_circle(polygon,tolerance,max_cells)</td><td>穴のない単純多角形。凹多角形も可</td><td>評価セル数 Q、頂点数 N として O(QN + Q log Q)、メモリ O(N+Q)</td></tr>
+<tr><td>convex_polygon_maximum_inscribed_circle(polygon,tolerance,max_iterations)</td><td>凸多角形の境界</td><td>O(N log N + IN)、メモリ O(N)。I は二分探索回数</td></tr>
+</tbody></table>
+<p>どちらも <code>std::optional&lt;InscribedCircleResult&gt;</code> を返します。時計回り・反時計回りを受け付け、連続する同一頂点と末尾に重複した始点を取り除きます。空の入力は <code>nullopt</code>、1点・線分・全点が一直線上の入力は、最初の頂点を中心とする半径0の結果です。</p>
+<pre><code>#include "geometry/maximum_inscribed_circle.hpp"
+std::vector&lt;cp_geometry::Point&gt; polygon{{0,0},{4,0},{0,3}};
+auto result = cp_geometry::convex_polygon_maximum_inscribed_circle(polygon, 1e-9L);
+if (result) {
+    auto center = result-&gt;center;
+    auto radius = result-&gt;radius; // この三角形では約1
+    auto gap = result-&gt;upper_bound - radius;
+    bool within_tolerance = result-&gt;converged;
+}</code></pre>
+<h2>精度と探索制限</h2>
+<table><thead><tr><th>フィールド</th><th>意味</th></tr></thead><tbody>
+<tr><td>center, radius</td><td>探索中に見つけた内接円の中心と半径。返す中心の丸めを反映し、最後に境界への距離を再計算します。</td></tr>
+<tr><td>upper_bound</td><td>最大半径の上界。浮動小数点計算誤差に関する注意は下記を参照。</td></tr>
+<tr><td>converged</td><td>upper_bound-radius が指定した絶対誤差 tolerance 以下かどうか。</td></tr>
+<tr><td>evaluations</td><td>一般版は距離を評価したセル数、凸版は半平面交差による実行可能性判定回数。</td></tr>
+</tbody></table>
+<p><code>tolerance</code> は<strong>中心座標ではなく半径の絶対誤差</strong>です。複数の最適中心がある場合、どの中心を返すかは規定しません。一般版の既定値は <code>1e-6L, 1000000</code>、凸版は <code>1e-9L, 100</code> です。上限に達した場合や座標の表現精度で細分化できなくなった場合、最善の候補と残った上界を返します。<code>converged=false</code> なら指定精度に達したと扱わないでください。</p>
+<p>精度は有限の正数、探索制限は正の整数が必要です。違反時は <code>std::invalid_argument</code> です。入力頂点は有限値が必要で、正規化で異なる隣接頂点が同一点になるなど座標の詳細を保持できない場合は <code>std::overflow_error</code> にします。</p>
+<h2>一般の単純多角形</h2>
+<p>セルの中心 p について、内側では境界への距離を正、外側では負にした符号付き距離 d(p) を求めます。この関数は1-Lipschitz なので、セルの半対角長を h とすると、そのセルで得られる半径は d(p)+h 以下です。外接長方形の短辺の半分も上界に使います。</p>
+<p>上界が大きいセルから優先度付きキューで取り出し、長い方の軸を二分します。各子セルの中心を評価し、現在の最良半径より改善できないセルを捨てます。残ったセルの上界と候補半径の差が tolerance 以下なら終了します。この分枝限定は局所解だけを探すものではありません。厳密算術なら、この差が大域的な半径誤差の保証になります。</p>
+<p>Q の小ささを最悪計算量として保証しません。非常に細かい精度や複雑な形状ではセル数が増えます。また、各距離評価は全ての辺を調べるため O(N) です。大きい入力ではまず粗い精度と適切な <code>max_cells</code> を使い、<code>converged</code> を確認してください。</p>
+<p>入力が穴のない単純多角形であることは呼び出し側の前提です。一般版は全ての自己交差を検出する検証を行いません。穴付き多角形・自己交差多角形には対応しません。</p>
+<h2>凸多角形</h2>
+<p>凸版は各辺の内側に向かって半径 r だけずらした半平面を作り、共通部分に中心を置けるか調べます。辺の単位法線を最初に偏角順に並べれば、各二分探索の判定は deque による半平面交差で O(N) になります。通常の二分探索では、外接長方形の短辺を W として I=O(log(W/tolerance)) 回が目安です。</p>
+<p>凸版は辺の曲がる向き、逆戻りする一直線の辺、辺の偏角が一周することを調べます。凹多角形や複数回巻く頂点列は例外にし、勝手に凸包へ置き換えません。辺上の一直線の中間頂点は受け付けます。</p>
+<h2>浮動小数点の制約</h2>
+<p>両方とも平行移動と2の累乗による拡大縮小で計算範囲を整えますが、厳密演算による幾何証明ではありません。上界と <code>converged</code> は浮動小数点の距離・交点・内外判定を使って評価します。入力の非常に小さい特徴、ほぼ平行な辺、表現精度を超えた精度指定では丸め誤差が影響します。必要な誤差を座標スケールの機械精度より十分大きく設定してください。中心の最終丸めで半径が減った場合も、差が大きければ <code>converged=false</code> になります。</p>
+<h2>検証・参照</h2>
+<p><code>verify/maximum_inscribed_circle.test.cpp</code> は長方形、3-4-5三角形、正三角形、凹な L 字の解析的半径を比較します。L 字の最大半径は 2−√2 です。ランダムな凸多角形80ケースで凸版と一般版を比較し、辺までの距離と内外判定による円全体の包含、独立した格子探索による下界、探索上限に達した場合の状態を確認します。長い長方形、時計回り、重複頂点、凹・星形の拒否、大きな平行移動も含みます。</p>
+<p>一般版の符号付き距離による分枝限定は <a href="https://github.com/mapbox/polylabel">Mapbox polylabel のアルゴリズム解説</a> を参照しました。四分割の正方形格子をコピーせず、長方形の長軸二分と外接長方形の半径上界を使って独立に実装しています。</p>

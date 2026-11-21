@@ -58,15 +58,26 @@ auto cell=cg::power_cell(weighted,0,{-5,-5},{5,5}); // 重み付き1セル O(N l
 
 ## 検証・サイト生成
 
+各ソースページで Code / Bundle を切り替え、表示中のコードを Copy / Download できます。Bundle は公開対象の依存ヘッダを展開します。行番号・色分け表示、include 文のコピー、Depends on / Required by も利用できます。
+
+追加の自己完結した C++17 ヘッダ:
+
+- `data_structure/kd_tree.hpp`: 最近点・k 近傍・閉矩形内の列挙と個数・閉円板検索。`cp_spatial::KDTree2D`、元の入力 ID を保持。
+- `geometry/minimum_enclosing_circle.hpp`: 点集合の最小包含円。ランダム増分法で期待 O(N)。
+- `geometry/maximum_inscribed_circle.hpp`: 凸多角形 O(N log N + IN) と一般単純多角形の最大内接円。円板全体を内部に収め、半径の絶対誤差と探索上限を指定。`upper_bound` と `converged` で終了状態を確認できます。
+
 必要環境は Python 3.10+ と GCC/Clang の C++17。追加の Python パッケージや外部ジャッジ接続は不要です。一部の既存 SIMD ライブラリのテストには AVX2/BMI2/POPCNT が必要です。
 
 ```sh
 python3 tools/check_headers.py
+python3 tools/test_bundle.py
 python3 tools/test.py --sanitize
 python3 tools/build_docs.py
 python3 tools/check_docs.py
 python3 -m http.server 8000 --directory _site
 ```
+
+ローカルで依存をまとめる場合は `python3 tools/bundle.py geometry/geometry.hpp -o bundled.cpp`。既存スニペットが呼出し側に要求するテンプレートまでは補いません。
 
 テストは素朴解とのランダム比較、境界ケースの回帰、AddressSanitizer/UndefinedBehaviorSanitizer を使います。全 API の網羅検証ではなく、各ページに対象のテストを表示します。説明があることとテスト成功は別の状態です。未実装・未完成の既存ファイルも、その状態を明記して残しています。
 

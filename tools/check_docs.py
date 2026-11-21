@@ -15,7 +15,7 @@ class Links(HTMLParser):
     def __init__(self): super().__init__(); self.links=[]
     def handle_starttag(self,tag,attrs):
         for k,v in attrs:
-            if k in ('href','src') and v: self.links.append(v)
+            if k in ('href','src','data-bundle','data-source') and v: self.links.append(v)
 
 failures=[]
 for page in root.rglob('*.html'):
@@ -30,4 +30,6 @@ assert published==set(sources())|set(SUPPORT_FILES), 'Published sources differ f
 assert not failures, failures
 manifest=json.loads((root/'manifest.json').read_text())
 assert set(manifest['sources'])|set(manifest['support_files'])==published
+bundled={p.relative_to(root/'bundle').as_posix() for p in (root/'bundle').rglob('*') if p.is_file()}
+assert bundled==set(sources())==set(manifest['bundle_files']), 'Bundle files differ from the explicit allowlist'
 print(f'Documentation links and allowlist passed: {len(manifest["sources"])} sources and {len(SUPPORT_FILES)} support files.')

@@ -56,5 +56,14 @@
   },
   "geometry/power_diagram.hpp": {
     "detail": "power_diagram.html"
+  },
+  "geometry/minimum_enclosing_circle.hpp": {
+    "detail": "minimum_enclosing_circle.html"
+  },
+  "geometry/maximum_inscribed_circle.hpp": {
+    "detail": "maximum_inscribed_circle.html"
+  },
+  "data_structure/kd_tree.hpp": {
+    "detail": "kd_tree.html"
   }
 }

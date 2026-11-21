@@ -39,7 +39,8 @@ def catalog():
 
 def fingerprint():
     paths = sources() + list(SUPPORT_FILES) + [p.relative_to(ROOT).as_posix() for p in (ROOT / 'verify').glob('*.test.cpp')]
-    paths += ['tools/test.py', 'tools/library.py', 'tools/check_headers.py']
+    paths += ['tools/test.py', 'tools/library.py', 'tools/check_headers.py',
+              'tools/bundle.py', 'tools/test_bundle.py']
     h = hashlib.sha256()
     for path in sorted(paths):
         h.update(path.encode() + b'\0' + (ROOT / path).read_bytes() + b'\0')

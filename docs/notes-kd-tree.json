@@ -1,0 +1,9 @@
+{
+  "data_structure/kd_tree.hpp": [
+    "二次元 KD-tree・最近点と範囲検索",
+    "x/y を交互の中央値で分割した平衡木と部分木の矩形で、最近点、k 近傍、閉矩形内の列挙・個数、閉円板内の列挙を行います。元の入力 ID を保持し、重複点と同距離の候補を決定的に処理します。",
+    "構築は平均 O(N log N)、保存・構築用メモリ O(N)。nearest は最悪 O(N)、k_nearest は最悪 O(N log(K+1))。矩形は標準的な平衡木の解析で列挙 O(√N+K)・個数 O(√N)、退化を含む保守的上界 O(N+K)。円内列挙は最悪 O(N+K log(K+1))。",
+    "自己完結した C++17 ヘッダ、cp_spatial 名前空間。KDPoint2D{x,y} は long double。入力順の ID を保持、同じ計算結果の距離は ID の小さい順。nearest は optional、k_nearest と radius_search は距離二乗・ID 順。excluded_id で1点を除外でき、範囲外 ID は例外。矩形と円は境界を含み、矩形列挙は走査順。半径は二乗値ではない。座標は有限値、返却距離二乗や半径二乗のオーバーフローは例外。public な .x/.y を持つ点型の vector からも構築可能。静的な点集合用。",
+    "#include \"data_structure/kd_tree.hpp\"\nstd::vector<cp_spatial::KDPoint2D> points{{0,0},{3,4},{0,0}};\ncp_spatial::KDTree2D tree(points);\nauto nearest=tree.nearest({1,0});\nauto other=tree.nearest(points[0],0); // ID 0 のみ除外\nauto neighbors=tree.k_nearest({1,0},2);\nauto ids=tree.range_report({0,0},{3,4});\nauto count=tree.range_count({0,0},{3,4});\nauto disk=tree.radius_search({0,0},5);"
+  ]
+}

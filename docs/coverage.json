@@ -136,5 +136,17 @@
     "geometry/halfplane.hpp",
     "geometry/circle.hpp",
     "geometry/base.hpp"
+  ],
+  "verify/minimum_enclosing_circle.test.cpp": [
+    "geometry/minimum_enclosing_circle.hpp",
+    "geometry/circle.hpp",
+    "geometry/base.hpp"
+  ],
+  "verify/maximum_inscribed_circle.test.cpp": [
+    "geometry/maximum_inscribed_circle.hpp",
+    "geometry/base.hpp"
+  ],
+  "verify/kd_tree.test.cpp": [
+    "data_structure/kd_tree.hpp"
   ]
 }

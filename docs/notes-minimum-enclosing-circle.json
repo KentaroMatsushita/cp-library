@@ -1,0 +1,9 @@
+{
+  "geometry/minimum_enclosing_circle.hpp": [
+    "最小包含円",
+    "点集合を全て含む最小の円板をランダム増分法で求めます。再帰を使わず、点を追加するたびに必要な境界点を高々3点まで固定して円を更新します。",
+    "期待 O(N)、最悪 O(N³)、メモリ O(N)。固定の既定シードは最悪計算量を保証するものではありません。",
+    "C++17、cp_geometry 名前空間。minimum_enclosing_circle(points,seed) は optional<Circle>。空入力は nullopt、1点・同一点のみは半径0。重複・一直線・鈍角・共円に対応。有限座標が必要で、座標差と出力が Real に収まること。入力ベクトルは値渡しなので通常の呼出しでは変更しません。原点移動・スケール調整を行い、返却時に元の点から半径を再計算します。",
+    "#include \"geometry/minimum_enclosing_circle.hpp\"\nstd::vector<cp_geometry::Point> points{{0,0},{2,0},{0,2}};\nauto result = cp_geometry::minimum_enclosing_circle(points);\nif (result) {\n    auto center = result->center; // (1,1)\n    auto radius = result->radius; // sqrt(2)\n}\nauto seeded = cp_geometry::minimum_enclosing_circle(points, 123456789);"
+  ]
+}

@@ -9,6 +9,7 @@ import shutil
 import hashlib
 from urllib.parse import quote
 from library import ROOT, catalog, sources, fingerprint, SUPPORT_FILES
+from bundle import Bundler
 
 parser=argparse.ArgumentParser()
 parser.add_argument('--output',default='_site')
@@ -16,6 +17,13 @@ args=parser.parse_args()
 out=Path(args.output).resolve()
 out.mkdir(parents=True,exist_ok=True)
 files=sources()
+bundler=Bundler()
+dependencies={path: bundler.direct_dependencies(path) for path in files}
+required_by={path: [] for path in files}
+for path, deps in dependencies.items():
+    for dep in deps:
+        if dep in required_by:
+            required_by[dep].append(path)
 metadata=catalog()
 assert set(metadata)<=set(files), 'Catalog refers to a source outside the publication allowlist'
 for src, item in metadata.items():
@@ -71,6 +79,8 @@ for path in files:
     title=item.get('title',Path(path).stem)
     label,cls=status(path)
     body=f'<p class="breadcrumb"><a href="../index.html">ライブラリ</a> / {e(path)}</p><article><h1>{e(title)}</h1><span class="badge {cls}">{e(label)}</span>'
+    include=f'#include "{path}"'
+    body+=f'<div class="include-line"><code>{e(include)}</code><button type="button" data-copy-text="{e(include)}">Copy include</button><a href="#source-code">ソースコード ↓</a></div>'
     if item:
         body+=f'<p class="lead">{e(item["summary"])}</p><h2>計算量</h2><p>{e(item["complexity"])}</p><h2>前提条件・戻り値</h2><p>{e(item["contract"])}</p><h2>使い方</h2><pre><code>{e(item["usage"])}</code></pre>'
         if 'detail' in item:
@@ -85,24 +95,32 @@ for path in files:
         body+='<p class="notice">既存実装の目録です。コードを読んだ説明の整備・レビュー・テストは未完了です。ファイル名だけから API の意味や計算量を推定していません。</p>'
         comments=[s.strip().lstrip('/ *') for s in source.splitlines()[:50] if s.strip().startswith(('//',' *'))]
         if comments: body+='<h2>ソースに記載されたコメント</h2><pre>'+e('\n'.join(comments))+'</pre>'
-    includes=re.findall(r'^\s*#include\s*"([^"]+)"',source,re.M)
-    if includes:
-        body+='<h2>明示された依存</h2><ul>'
-        for dep in includes:
-            relative=(Path(path).parent/dep).as_posix()
-            resolved=relative if relative in files or relative in SUPPORT_FILES else dep
-            if resolved in files:
-                body+=f'<li><a href="{slug(resolved)}">{e(dep)}</a></li>'
-            elif resolved in SUPPORT_FILES:
-                body+=f'<li><a href="../source/{quote(resolved)}">{e(dep)}</a>（補助ヘッダ）</li>'
-            else:
-                body+=f'<li><code>{e(dep)}</code>（外部または公開対象外）</li>'
-        body+='</ul>'
-    body+=f'<h2>ソースコード</h2><p><a href="../source/{quote(path)}" download>ファイルをダウンロード</a> · <a href="https://github.com/KentaroMatsushita/cp-library/blob/main/{quote(path)}">GitHub で見る ↗</a></p><button class="copy" type="button" data-copy="source">コードをコピー</button><pre><code id="source">{e(source)}</code></pre></article>'
+    result=bundler.bundle(path)
+    body+='<div class="dependency-links">'
+    if dependencies[path]:
+        body+='<section><h2>Depends on</h2><ul>'
+        for dep in dependencies[path]:
+            href=slug(dep) if dep in files else '../source/'+quote(dep)
+            body+=f'<li><a href="{href}">{e(dep)}</a></li>'
+        body+='</ul></section>'
+    if required_by[path]:
+        body+='<section><h2>Required by</h2><ul>'
+        body+=''.join(f'<li><a href="{slug(dep)}">{e(dep)}</a></li>' for dep in required_by[path])
+        body+='</ul></section>'
+    body+='</div><h2 id="source-code">ソースコード</h2>'
+    if result.unresolved:
+        body+='<p class="notice">Bundle に展開できない外部 include: '+e(', '.join(result.unresolved))+'。必要なファイルは別途用意してください。</p>'
+    body+=f'''<div data-code-viewer data-source="../source/{quote(path)}" data-bundle="../bundle/{quote(path)}">
+<div class="code-toolbar"><div class="code-tabs" role="group" aria-label="コードの種類"><button type="button" data-code-mode="source" aria-pressed="true">Code</button><button type="button" data-code-mode="bundle" aria-pressed="false">Bundle</button></div>
+<button type="button" data-copy="source">Copy</button><a href="../source/{quote(path)}" data-download download>Download</a><a href="https://github.com/KentaroMatsushita/cp-library/blob/main/{quote(path)}">GitHub ↗</a></div>
+<p role="status" aria-live="polite"></p><pre><code id="source">{e(source)}</code></pre></div></article>'''
     (out/'library'/slug(path)).write_text(layout(title,body,'../'),encoding='utf-8')
     target=out/'source'/path
     target.parent.mkdir(parents=True,exist_ok=True)
     target.write_text(source,encoding='utf-8')
+    target=out/'bundle'/path
+    target.parent.mkdir(parents=True,exist_ok=True)
+    target.write_text(result.code,encoding='utf-8')
 for path in SUPPORT_FILES:
     target=out/'source'/path
     target.parent.mkdir(parents=True,exist_ok=True)
@@ -116,5 +134,5 @@ report_text=f'現在のソースに一致するテスト成功結果がありま
 (out/'guide.html').write_text(layout('使い方・検証',f'<article><h1>使い方・検証</h1><p class="notice">{e(report_text)}</p>{guide}</article>'),encoding='utf-8')
 shutil.copytree(ROOT/'docs/assets',out/'assets',dirs_exist_ok=True)
 (out/'.nojekyll').touch()
-(out/'manifest.json').write_text(json.dumps({'sources':files,'support_files':list(SUPPORT_FILES),'documented':sorted(metadata),'verified':verified,'fingerprint':fingerprint()},ensure_ascii=False,indent=2),encoding='utf-8')
+(out/'manifest.json').write_text(json.dumps({'sources':files,'support_files':list(SUPPORT_FILES),'bundle_files':files,'documented':sorted(metadata),'verified':verified,'fingerprint':fingerprint()},ensure_ascii=False,indent=2),encoding='utf-8')
 print(f'Built {len(files)} source pages; {len(metadata)} documented; {verified} covered by current passing tests -> {out}')

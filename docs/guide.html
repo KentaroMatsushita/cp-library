@@ -11,10 +11,15 @@ int main() {
 <p>コンパイル例：<code>g++ -std=c++17 -O2 -iquote /path/to/cp_library main.cpp</code>。元フォルダには <code>vector</code> という作業ファイルがあるため、標準ヘッダ探索にも影響する <code>-I</code> の代わりに <code>-iquote</code> を使います。</p>
 <h2>ローカル検証</h2>
 <pre><code>python3 tools/check_headers.py
+python3 tools/test_bundle.py
 python3 tools/test.py --sanitize
 python3 tools/build_docs.py
 python3 tools/check_docs.py
 python3 -m http.server 8000 --directory _site</code></pre>
+<h2>Code・Bundle・Copy</h2>
+<p>各ページの Code は元のファイル、Bundle は公開対象の依存ヘッダを展開したコードです。Copy で表示中のコード、Copy include で include 文をコピーできます。Download も表示中の種類に切り替わります。行番号はコピーに含まれません。Depends on と Required by から依存関係をたどれます。</p>
+<p>Bundle は標準ヘッダを残し、ローカルの include をまとめます。既存スニペットが呼出し側に要求する型やマクロまでは補いません。展開できない外部 include はページに表示します。単独使用できる新しいヘッダは Bundle をそのまま提出コードへ貼れます。</p>
+<pre><code>python3 tools/bundle.py geometry/geometry.hpp -o bundled.cpp</code></pre>
 <p>必要なのは Python 3.10 以上と g++（C++17）です。追加の Python パッケージや外部ジャッジへのアクセスは不要です。<code>CXX=clang++ python3 tools/test.py --sanitize</code> で別コンパイラを指定できます。最初の失敗で停止し、古い成功結果は破棄します。</p>
 <p>固定シードのランダム比較テスト、境界ケースの回帰テスト、AddressSanitizer と UndefinedBehaviorSanitizer を実行します。ソースとテストの SHA-256 を記録し、更新後に古い結果が成功表示へ流用されないようにしています。テスト中にコードが変化した場合も失敗扱いです。</p>
 <h2>変更するとき</h2>
