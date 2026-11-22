@@ -39,12 +39,14 @@
 #include <memory>
 #include <new>
 #include <numeric>
+#include <optional>
 #include <ostream>
 #include <queue>
 #include <random>
 #include <set>
 #include <sstream>
 #include <stack>
+#include <stdexcept>
 #include <streambuf>
 #include <string>
 #include <tuple>

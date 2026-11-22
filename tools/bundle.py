@@ -3,7 +3,9 @@
 
 Comments, string literals, and escaped newlines are recognized lexically.
 Unconditional #pragma once is replaced by a per-file guard; conditional
-#pragma once is rejected explicitly. Macro include operands remain unresolved.
+#pragma once is rejected explicitly. The default output removes all actual
+include directives; standard headers must be read by the caller beforehand.
+Macro/local include operands that cannot be resolved are still reported.
 Each Bundler caches an immutable source snapshot for one site build.
 """
 import argparse
@@ -24,6 +26,7 @@ class Bundle:
     code: str
     dependencies: list[str]
     unresolved: list[str]
+    required_includes: list[str]
 
 
 @dataclass
@@ -147,6 +150,15 @@ def include_match(line):
     return match
 
 
+def remove_directive(line, finish):
+    """Remove directive tokens, keeping surrounding comments and line counts."""
+    start = line.visible.index('#')
+    removed = line.original[line.offsets[start]:line.offsets[finish]]
+    rendered = (line.original[:line.offsets[start]]+'\n'*removed.count('\n')+
+                line.original[line.offsets[finish]:])
+    return rendered if rendered.endswith('\n') else rendered+'\n'
+
+
 class Bundler:
     def __init__(self, root=ROOT, allowed=None):
         self.root = Path(root).resolve()
@@ -250,8 +262,19 @@ class Bundler:
                     result.append(resolved)
         return result
 
-    def bundle(self, path):
-        dependencies, unresolved, active = [], [], []
+    def bundle(self, path, *, keep_system_includes=False):
+        """Expand published dependencies and, by default, remove every include.
+
+        keep_system_includes=True preserves standard and unresolved directives,
+        matching the former standalone output. required_includes lists those
+        unexpanded directives in both modes, normalized and deduplicated.
+        Neither mode evaluates #if.
+        """
+        dependencies, unresolved, required_includes, active = [], [], [], []
+
+        def require_include(directive):
+            if directive not in required_includes:
+                required_includes.append(directive)
 
         def expand(current):
             lines, once, guarded = self.parsed_source(current)
@@ -267,20 +290,22 @@ class Bundler:
             result.append(f'#line 1 "{current}"\n')
             for line in lines:
                 if line.directive and PRAGMA_ONCE.fullmatch(line.visible.rstrip('\r\n')):
-                    start = line.visible.index('#')
                     finish = re.search(r'once\b', line.visible).end()
-                    removed = line.original[line.offsets[start]:line.offsets[finish]]
-                    result.append(line.original[:line.offsets[start]]+'\n'*removed.count('\n')+
-                                  line.original[line.offsets[finish]:])
+                    result.append(remove_directive(line, finish))
                     continue
                 match = include_match(line)
                 if not match:
-                    result.append(line.original if line.original.endswith('\n') else line.original+'\n')
                     directive = DIRECTIVE.match(line.visible) if line.directive else None
                     if directive and directive[1] == 'include':
-                        label = f'{current}: {line.visible[directive.end():].strip()} (macro or unsupported include)'
+                        operand = line.visible[directive.end():].strip()
+                        require_include('#include'+(' '+operand if operand else ''))
+                        label = f'{current}: {operand} (macro or unsupported include)'
                         if label not in unresolved:
                             unresolved.append(label)
+                        if not keep_system_includes:
+                            result.append(remove_directive(line, len(line.visible.rstrip())))
+                            continue
+                    result.append(line.original if line.original.endswith('\n') else line.original+'\n')
                     continue
                 child = self.resolve_include(current, match[2], match[1] == '"')
                 if child:
@@ -295,10 +320,16 @@ class Bundler:
                     prefix = line.original[:line.offsets[start]]
                     suffix = line.original[line.offsets[finish]:]
                     suffix_number = line.number+line.original[:line.offsets[finish]].count('\n')
+                    if not suffix.endswith('\n'):
+                        suffix += '\n'
                     result += [prefix+'\n', expand(child),
                                f'#line {suffix_number} "{current}"\n', suffix]
                 else:
-                    result.append(line.original if line.original.endswith('\n') else line.original+'\n')
+                    require_include(f'#include {match[1]}{match[2]}{match[3]}')
+                    if keep_system_includes:
+                        result.append(line.original if line.original.endswith('\n') else line.original+'\n')
+                    else:
+                        result.append(remove_directive(line, len(line.visible.rstrip())))
                     if match[1] == '"':
                         label = f'{current}: {match[2]}'
                         if label not in unresolved:
@@ -312,16 +343,20 @@ class Bundler:
         # incorrectly deletes an include after its first occurrence in #if 0.
         # Guardless macro_push/pop helpers must also execute on every inclusion.
         code = expand(path)
-        return Bundle(code, [p for p in dependencies if p != path], unresolved)
+        if not keep_system_includes:
+            code = '// Read the required standard headers before this bundle.\n'+code
+        return Bundle(code, [p for p in dependencies if p != path], unresolved, required_includes)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', help='Published path, e.g. geometry/voronoi.hpp')
     parser.add_argument('-o', '--output', type=Path)
+    parser.add_argument('--keep-system-includes', action='store_true',
+                        help='Keep standard and unresolved include directives (legacy standalone mode).')
     args = parser.parse_args()
     try:
-        result = Bundler().bundle(args.source)
+        result = Bundler().bundle(args.source, keep_system_includes=args.keep_system_includes)
     except BundleError as error:
         parser.error(str(error))
     if args.output:

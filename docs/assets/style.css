@@ -65,6 +65,8 @@ button[aria-pressed="true"] { background: #0969da; color: #fff; border-color: #0
 .dependency-links { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .dependency-links > section { flex: 1 1 260px; }
 .dependency-links ul { padding-left: 22px; }
+.required-includes { margin: 12px 0; font-size: 13px; }
+.required-includes summary { color: var(--muted); cursor: pointer; }
 .clipboard-fallback { position: fixed; left: -10000px; top: 0; }
 table { border-collapse: collapse; display: block; overflow: auto; font-size: 13px; }
 th, td { padding: 8px 12px; border: 1px solid var(--line); text-align: left; }

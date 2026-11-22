@@ -103,30 +103,33 @@ document.querySelectorAll('[data-copy], [data-copy-text]').forEach(button => {
 
 document.querySelectorAll('[data-code-viewer]').forEach(viewer => {
   const element = viewer.querySelector('code');
-  const source = rawCode.get(element);
+  const initialMode = viewer.dataset.initialMode || 'source';
+  const code = { [initialMode]: rawCode.get(element) };
   const tabs = [...viewer.querySelectorAll('[data-code-mode]')];
   const download = viewer.querySelector('[data-download]');
   const message = viewer.querySelector('[role="status"]');
-  let bundle;
   let request = 0;
   tabs.forEach(tab => {
     tab.addEventListener('click', async () => {
       const currentRequest = ++request;
-      const bundled = tab.dataset.codeMode === 'bundle';
-      message.textContent = bundled && bundle === undefined ? 'Bundle を読み込み中…' : '';
+      const mode = tab.dataset.codeMode;
+      const bundled = mode === 'bundle';
+      const label = bundled ? 'Bundle' : 'Code';
+      message.textContent = code[mode] === undefined ? `${label} を読み込み中…` : '';
       try {
-        if (bundled && bundle === undefined) {
-          const response = await fetch(viewer.dataset.bundle);
+        if (code[mode] === undefined) {
+          const response = await fetch(viewer.dataset[mode]);
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          bundle = await response.text();
+          code[mode] = await response.text();
         }
         if (currentRequest !== request) return;
-        renderCode(element, bundled ? bundle : source);
+        renderCode(element, code[mode]);
         tabs.forEach(button => button.setAttribute('aria-pressed', String(button === tab)));
-        download.href = bundled ? viewer.dataset.bundle : viewer.dataset.source;
-        message.textContent = bundled ? '依存ヘッダを含むコードです。' : '';
+        download.href = viewer.dataset[mode];
+        message.textContent = bundled
+          ? '標準ヘッダを読み込んだテンプレートの後ろに貼り付けてください。' : '';
       } catch {
-        if (currentRequest === request) message.textContent = '読み込めませんでした。もう一度 Bundle を選んでください。';
+        if (currentRequest === request) message.textContent = `読み込めませんでした。もう一度 ${label} を選んでください。`;
       }
     });
   });

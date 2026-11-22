@@ -4,15 +4,50 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
-from bundle import BundleError, Bundler
+from bundle import BundleError, Bundler, DIRECTIVE, source_lines
 from library import ROOT, SUPPORT_FILES, sources
 
 
 def require(condition, message):
     if not condition:
         raise AssertionError(message)
+
+
+CALLER_HEADERS = '#include <bits/stdc++.h>\n#include <immintrin.h>\n'
+
+
+def include_directives(code):
+    """Find real preprocessor includes, ignoring comments and string literals."""
+    result = []
+    for line in source_lines(code):
+        directive = DIRECTIVE.match(line.visible) if line.directive else None
+        if directive and directive[1] == 'include':
+            result.append((line.number, line.visible.strip()))
+    return result
+
+
+def require_include_free(result, label):
+    require(not include_directives(result.code),
+            label + ': actual include directives remain: ' + str(include_directives(result.code)))
+    require(len(result.required_includes) == len(set(result.required_includes)),
+            label + ': required includes contain duplicates')
+
+
+def modes(bundler, source):
+    """Keep reporting and dependencies identical while changing include emission."""
+    default = bundler.bundle(source)
+    retained = bundler.bundle(source, keep_system_includes=True)
+    require_include_free(default, source)
+    require(default.required_includes == retained.required_includes,
+            source + ': mode changed required includes')
+    require(default.dependencies == retained.dependencies,
+            source + ': mode changed local dependencies')
+    require(default.unresolved == retained.unresolved,
+            source + ': mode changed unresolved reporting')
+    return (('pasted', default, CALLER_HEADERS), ('retained', retained, ''))
 
 
 def compile_run(directory, name, code, input_text=''):
@@ -68,28 +103,83 @@ def fixtures(directory):
         'conditional_pragma.hpp': '#if 0\n#pragma once\n#endif\ninline int ignored() {return 1;}\n',
         'private.cpp': '#include "secret.hpp"\nint main(){}\n',
         'macro.cpp': '#define HEADER "once.hpp"\n#include HEADER\nint main(){}\n',
+        'macro_system.cpp': '#define SYSTEM_HEADER <vector>\n#include SYSTEM_HEADER\n'
+                            'int main(){std::vector<int> values{1,2};return values.size()!=2;}\n',
+        'system.cpp': '# include   <vector>\n#include <vector>\n#include <string>\n'
+                      'int main(){std::vector<std::string> values{"a","b"};return values.size()!=2;}\n',
+        'system_comments.cpp': '/* system-prefix begins\nends */ # include \\\n<vector> /* system-suffix begins\n'
+                               'and ends */\nstatic_assert(__LINE__==5);\n'
+                               'int main(){std::vector<int> values{1,2};return values.size()!=2;}\n',
+        'macro_comments.cpp': '#define SYSTEM_HEADER <vector>\n/* macro-prefix */ # include \\\nSYSTEM_HEADER /* macro-suffix begins\n'
+                              'and ends */\nstatic_assert(__LINE__==5);\n'
+                              'int main(){std::vector<int> values{1,2};return values.size()!=2;}\n',
+        'ordinary_string.cpp': '#include <string>\n'
+                               'const char* text="#include \\"trap.hpp\\"";\n'
+                               'int main(){return std::string(text)!="#include \\"trap.hpp\\"";}\n',
+        'system_eof.hpp': '#pragma once\n#include <vector> // system EOF comment',
+        'private_eof.hpp': '#include "secret.hpp" // private EOF comment',
+        'macro_eof.hpp': '#define HEADER "secret.hpp"\n#include HEADER // macro EOF comment',
     }
     for name, content in files.items():
         (root/name).write_text(content, encoding='utf-8')
     private_text = 'SECRET_SENTINEL_DO_NOT_EMBED_624157'
     (root/'secret.hpp').write_text(private_text, encoding='utf-8')
     bundler = Bundler(root, files)
-    for name in ('conditional', 'cycle', 'helpers', 'lexical', 'comments', 'angle', 'digits'):
-        result = bundler.bundle(name+'.cpp')
-        require(not result.unresolved, name+': '+str(result.unresolved))
-        if name == 'lexical':
-            require('trap.hpp' not in result.dependencies, 'Expanded include in comment/raw string')
-        compile_run(directory, name, result.code)
+    runnable = ('conditional', 'cycle', 'helpers', 'lexical', 'comments', 'angle',
+                'digits', 'system', 'system_comments', 'ordinary_string')
+    for name in runnable:
+        for mode, result, prelude in modes(bundler, name+'.cpp'):
+            require(not result.unresolved, name+': '+str(result.unresolved))
+            if name in ('lexical', 'ordinary_string'):
+                require('trap.hpp' not in result.dependencies,
+                        'Expanded include in comment/string literal')
+            if name == 'lexical':
+                require(result.code.count('#include "trap.hpp"') == 3,
+                        'Changed false includes in block/raw/continued comments')
+                require(result.code.count('#pragma once') == files['lexical.cpp'].count('#pragma once'),
+                        'Changed false pragmas in block comments or raw strings')
+                require('/*\n#include "trap.hpp"\n#pragma once\n*/' in result.code,
+                        'Changed multiline block comment contents')
+                require('R"tag(\n#include "trap.hpp"\n#pragma once\n)tag"' in result.code,
+                        'Changed raw string contents')
+            compile_run(directory, name+'_'+mode, prelude+result.code)
+    system = bundler.bundle('system.cpp')
+    require(system.required_includes == ['#include <vector>', '#include <string>'],
+            'Required system includes were not normalized/deduplicated in source order')
+    require(bundler.bundle('conditional.cpp').required_includes == [],
+            'An expanded local dependency was reported as an external include')
+    require(include_directives(bundler.bundle('system.cpp', keep_system_includes=True).code),
+            'Retained mode removed system headers')
     require(bundler.direct_dependencies('lexical.cpp') == [], 'False direct dependency')
     expect_error(lambda: bundler.bundle('loop.hpp'), 'Unguarded include cycle')
     expect_error(lambda: bundler.bundle('conditional_pragma.hpp'), 'Conditional #pragma once')
-    private = bundler.bundle('private.cpp')
-    require(private_text not in private.code and private.unresolved, 'Private include was embedded')
-    require('secret.hpp' not in private.dependencies, 'Private source became a dependency')
+    for _, private, _ in modes(bundler, 'private.cpp'):
+        require(private_text not in private.code and private.unresolved,
+                'Private include was embedded or not reported')
+        require('secret.hpp' not in private.dependencies, 'Private source became a dependency')
+        require(private.required_includes == ['#include "secret.hpp"'],
+                'Unknown quoted include missing from required metadata')
+    compile_run(directory, 'private_removed', CALLER_HEADERS+bundler.bundle('private.cpp').code)
     expect_error(lambda: bundler.bundle('secret.hpp'), 'Not a published source')
-    macro = bundler.bundle('macro.cpp')
-    require(macro.unresolved and '(macro or unsupported include)' in macro.unresolved[0],
-            'Macro include must be reported')
+    for name in ('macro', 'macro_system', 'macro_comments'):
+        for mode, macro, prelude in modes(bundler, name+'.cpp'):
+            require(macro.unresolved and '(macro or unsupported include)' in macro.unresolved[0],
+                    'Macro include must be reported')
+            expected = '#include HEADER' if name == 'macro' else '#include SYSTEM_HEADER'
+            require(macro.required_includes == [expected],
+                    'Macro include missing or incorrectly normalized in required metadata')
+            if name != 'macro' or mode == 'pasted':
+                compile_run(directory, name+'_'+mode, prelude+macro.code)
+    for name in ('system', 'private', 'macro'):
+        for mode, result, prelude in modes(bundler, name+'_eof.hpp'):
+            require('// '+name+' EOF comment' in result.code,
+                    'Removed EOF comment beside an include directive')
+            if name == 'system':
+                compile_run(directory, 'eof_'+name+'_'+mode,
+                            prelude+result.code+'\nint main(){std::vector<int> values;return !values.empty();}\n')
+            elif mode == 'pasted':
+                compile_run(directory, 'eof_'+name+'_'+mode,
+                            prelude+result.code+'\nint main(){}\n')
     (directory/'outside.hpp').write_text(private_text, encoding='utf-8')
     escaped = Bundler(root, {'../outside.hpp'})
     expect_error(lambda: escaped.bundle('../outside.hpp'), 'escapes the library')
@@ -104,8 +194,11 @@ def fixtures(directory):
         expect_error(lambda: linked.bundle(name), 'escapes' if name.startswith('outside') else 'Symlink')
     # Cache hits must not re-read or re-stat immutable sources in a build.
     first = bundler.bundle('conditional.cpp')
+    retained_first = bundler.bundle('conditional.cpp', keep_system_includes=True)
     (root/'once.hpp').write_text('#error CACHED_HEADER_WAS_RE_READ\n', encoding='utf-8')
     require(bundler.bundle('conditional.cpp').code == first.code, 'Source snapshot cache missed')
+    require(bundler.bundle('conditional.cpp', keep_system_includes=True).code == retained_first.code,
+            'Retained-mode source snapshot cache missed')
 
 
 def real_library(directory):
@@ -118,12 +211,7 @@ def real_library(directory):
         target = root/name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT/name, target)
-    combined = '''#include "my_template.hpp"
-#include "geometry/geometry.hpp"
-#include "geometry/minimum_enclosing_circle.hpp"
-#include "geometry/maximum_inscribed_circle.hpp"
-#include "data_structure/kd_tree.hpp"
-using namespace cp_geometry;
+    entry_body = '''using namespace cp_geometry;
 int main() {
     INT(value);
     assert(value == 7);
@@ -136,6 +224,11 @@ int main() {
     assert(neighbor && neighbor->id==1);
 }
 '''
+    pasted_headers = ('geometry/geometry.hpp', 'geometry/minimum_enclosing_circle.hpp',
+                      'geometry/maximum_inscribed_circle.hpp', 'data_structure/kd_tree.hpp')
+    combined = '#include "my_template.hpp"\n'
+    combined += ''.join('#include "'+header+'"\n' for header in pasted_headers)
+    combined += entry_body
     (root/'combined.cpp').write_text(combined, encoding='utf-8')
     modular = '''#include "my_template.hpp"
 #include "modular/modint1.cpp"
@@ -150,13 +243,52 @@ int main() {
     (root/'modular.cpp').write_text(modular, encoding='utf-8')
     bundler = Bundler(root, allowed | {'combined.cpp', 'modular.cpp'})
     for name in ('combined', 'modular'):
-        result = bundler.bundle(name+'.cpp')
-        require(not result.unresolved, name+': '+str(result.unresolved))
-        compile_run(directory, name, result.code, '7\n' if name == 'combined' else '')
+        for mode, result, prelude in modes(bundler, name+'.cpp'):
+            require(not result.unresolved, name+': '+str(result.unresolved))
+            compile_run(directory, name+'_'+mode, prelude+result.code,
+                        '7\n' if name == 'combined' else '')
+
+    # Actual paste workflow: the user's template keeps its standard includes,
+    # followed by independently generated include-free components. Separate
+    # Bundler instances cannot share a transient "already included" set, so this
+    # also checks that stable generated guards prevent repeated definitions.
+    separate_bundles = []
+    for header in pasted_headers:
+        result = Bundler(root, allowed).bundle(header)
+        require_include_free(result, header)
+        require(not result.unresolved, header+': '+str(result.unresolved))
+        separate_bundles.append(result.code)
+    raw_template = (root/'my_template.hpp').read_text(encoding='utf-8-sig')
+    require(include_directives(raw_template), 'The raw template lost its own standard includes')
+    pasted_program = raw_template+'\n'+'\n'.join(separate_bundles)+'\n'+entry_body
+    compile_run(directory, 'independent_paste_after_raw_template', pasted_program, '7\n')
+
     # Every published source must at least generate without an unsupported
     # pragma/cycle error. Some legacy snippets intentionally remain unbuildable.
     for name in sources():
-        bundler.bundle(name)
+        modes(bundler, name)
+
+
+def command_line(directory):
+    """The CLI defaults to paste mode; its explicit flag retains old behavior."""
+    bundler = Bundler()
+    for keep in (False, True):
+        command = [sys.executable, str(ROOT/'tools/bundle.py'), 'geometry/base.hpp']
+        if keep:
+            command.append('--keep-system-includes')
+        completed = subprocess.run(command, text=True, capture_output=True, check=True,
+                                   timeout=120)
+        expected = bundler.bundle('geometry/base.hpp', keep_system_includes=keep)
+        require(completed.stdout == expected.code, 'CLI and API bundle modes differ')
+        if keep:
+            require(include_directives(completed.stdout), 'CLI flag failed to retain standard includes')
+        else:
+            require_include_free(expected, 'CLI default')
+        output = directory/('cli_retained.hpp' if keep else 'cli_pasted.hpp')
+        file_command = command+['--output', str(output)]
+        subprocess.run(file_command, text=True, capture_output=True, check=True, timeout=120)
+        require(output.read_text(encoding='utf-8') == expected.code,
+                'CLI output file differs from stdout/API mode')
 
 
 def main():
@@ -164,7 +296,9 @@ def main():
         directory = Path(temporary)
         fixtures(directory)
         real_library(directory)
-    print('Bundle verification passed: lexical/conditional/cycle/macro/privacy fixtures and actual C++17 programs.')
+        command_line(directory)
+    print('Bundle verification passed: include-free and retained modes, lexical/macro/privacy '
+          'fixtures, caller headers, raw template + independent component pastes, and CLI parity.')
 
 
 if __name__ == '__main__':

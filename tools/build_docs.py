@@ -35,6 +35,8 @@ report_path=ROOT/'.verify-results/latest.json'
 report=json.loads(report_path.read_text()) if report_path.exists() else {}
 current=report.get('passed') and report.get('fingerprint')==fingerprint()
 e=html.escape
+asset_versions={name: hashlib.sha256((ROOT/'docs/assets'/name).read_bytes()).hexdigest()[:12]
+                for name in ('style.css','main.js')}
 def slug(path):
     return re.sub(r'[^A-Za-z0-9_-]', '_', path)+'-'+hashlib.sha256(path.encode()).hexdigest()[:8]+'.html'
 def status(path):
@@ -47,10 +49,10 @@ def status(path):
 def layout(title,body,prefix=''):
     return f'''<!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)} · cp_library</title>
-<link rel="stylesheet" href="{prefix}assets/style.css"></head><body>
+<link rel="stylesheet" href="{prefix}assets/style.css?v={asset_versions['style.css']}"></head><body>
 <header><a class="brand" href="{prefix}index.html">cp<span>_</span>library</a><nav><a href="{prefix}index.html">ライブラリ一覧</a><a href="{prefix}guide.html">使い方・検証</a><a href="https://github.com/KentaroMatsushita/cp-library">GitHub ↗</a></nav></header>
 <main>{body}</main><footer>cp_library</footer>
-<script src="{prefix}assets/main.js" defer></script></body></html>'''
+<script src="{prefix}assets/main.js?v={asset_versions['main.js']}" defer></script></body></html>'''
 
 groups={}
 for path in files: groups.setdefault(path.split('/')[0] if '/' in path else 'template',[]).append(path)
@@ -109,11 +111,13 @@ for path in files:
         body+='</ul></section>'
     body+='</div><h2 id="source-code">ソースコード</h2>'
     if result.unresolved:
-        body+='<p class="notice">Bundle に展開できない外部 include: '+e(', '.join(result.unresolved))+'。必要なファイルは別途用意してください。</p>'
-    body+=f'''<div data-code-viewer data-source="../source/{quote(path)}" data-bundle="../bundle/{quote(path)}">
-<div class="code-toolbar"><div class="code-tabs" role="group" aria-label="コードの種類"><button type="button" data-code-mode="source" aria-pressed="true">Code</button><button type="button" data-code-mode="bundle" aria-pressed="false">Bundle</button></div>
-<button type="button" data-copy="source">Copy</button><a href="../source/{quote(path)}" data-download download>Download</a><a href="https://github.com/KentaroMatsushita/cp-library/blob/main/{quote(path)}">GitHub ↗</a></div>
-<p role="status" aria-live="polite"></p><pre><code id="source">{e(source)}</code></pre></div></article>'''
+        body+='<p class="notice">Bundle に展開できない依存: '+e(', '.join(result.unresolved))+'。必要なコードは別途用意してください。</p>'
+    if result.required_includes:
+        body+='<details class="required-includes"><summary>事前に読み込むヘッダ</summary><p>条件付きの include も一覧に含みます。使用環境に合うヘッダを読み込んでください。</p><pre><code>'+e('\n'.join(result.required_includes))+'</code></pre></details>'
+    body+=f'''<div data-code-viewer data-initial-mode="bundle" data-source="../source/{quote(path)}" data-bundle="../bundle/{quote(path)}">
+<div class="code-toolbar"><div class="code-tabs" role="group" aria-label="コードの種類"><button type="button" data-code-mode="source" aria-pressed="false">Code</button><button type="button" data-code-mode="bundle" aria-pressed="true">Bundle</button></div>
+<button type="button" data-copy="source">Copy</button><a href="../bundle/{quote(path)}" data-download download>Download</a><a href="https://github.com/KentaroMatsushita/cp-library/blob/main/{quote(path)}">GitHub ↗</a></div>
+<p role="status" aria-live="polite">標準ヘッダを読み込んだテンプレートの後ろに貼り付けてください。</p><pre><code id="source">{e(result.code)}</code></pre></div></article>'''
     (out/'library'/slug(path)).write_text(layout(title,body,'../'),encoding='utf-8')
     target=out/'source'/path
     target.parent.mkdir(parents=True,exist_ok=True)
