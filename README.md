@@ -81,6 +81,27 @@ auto cell=cg::power_cell(weighted,0,{-5,-5},{5,5}); // 重み付き1セル O(N l
 
 最大空円の領域制約は **中心の位置だけ** に適用します。円板全体が領域内に収まる最大内接円とは異なります。矩形版 O(N log N)、M頂点の単純多角形版 O(NM + N log N)。関連問題は Galaxy War（5th UCup Wuhan H）、Panda Preserve（WF2018 G）、Euclidean MST（Library Checker）などです。通常の頂点・交点座標は long double の近似値です。詳細は各ページを参照してください。
 
+## ヒューリスティック探索
+
+C++17、`cp_search` 名前空間。`heuristic/beam_search.hpp`、`heuristic/simulated_annealing.hpp` を単独で使えます。両方まとめる場合は `heuristic/search.hpp`。外部ライブラリや共通テンプレートへの依存はありません。
+
+ビームサーチは履歴を親参照の木で共有し、状態を1個だけ差分更新・巻き戻しして探索します。候補は最大ビーム幅だけを保持し、不採用枝を回収・再利用します。全員が共有する一本道は巡回から外すため、幅1の深い探索でも毎回先頭からやり直しません。
+
+```cpp
+struct State { int x=0; } state;
+auto beam=cp_search::beam_search<int,int>(state,{100,20},
+    [](const State& s,auto&& emit){emit(1,s.x+1);emit(2,s.x+2);},
+    [](State& s,const int& move){s.x+=move;},
+    [](State& s,const int& move){s.x-=move;});
+// stateは初期状態へ復元済み。beam.actionsを適用すると最良状態を再現。
+```
+
+既定は最大化、`std::less<Score>{}` で最小化。同層の重複除去は `emit(action,score,key)`、停止判定は末尾の `stop()` コールバックです。履歴ノードに状態本体や評価値を持たせず、最悪 O(幅×深さ) の操作履歴と O(幅) の候補を保持します。
+
+焼きなましは `propose(state,rng)`、`apply(state,move)`、`undo(state,move)` を渡します。applyは更新後スコア−更新前スコアを返し、不採用時だけundo。最良状態の保存は省略可能な `on_best` で行います。反復回数・時間制限、最小化・最大化、線形・指数温度に対応し、時計と温度はバッチ更新します。
+
+`tools/benchmark_search.cpp` で状態コピー版との比較も実行できます。約16KBの状態・幅128・深さ120の参考計測では、コピー120,393回→0回、63.9ms→4.31ms。速度は入力と環境に依存し、時間の閾値はテストに使いません。
+
 ## 検証・サイト生成
 
 各ソースページは Code を最初に表示し、右上の Copy で元ファイルをそのままコピーできます。Bundle で依存ファイルを展開したコードへ切り替え、まとめて Copy できます。Unbundle で元へ戻ります。標準ヘッダの include は残し、pragma once による重複を省きます。独自の長いガードやマクロ退避処理は追加しません。行番号・色分け表示、Depends on / Required by、表示中のコードの Download も利用できます。

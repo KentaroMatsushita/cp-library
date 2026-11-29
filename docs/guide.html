@@ -10,6 +10,7 @@ int main() {
 }</code></pre>
 <p>コンパイル例：<code>g++ -std=c++17 -O2 -iquote /path/to/cp_library main.cpp</code>。元フォルダには <code>vector</code> という作業ファイルがあるため、標準ヘッダ探索にも影響する <code>-I</code> の代わりに <code>-iquote</code> を使います。</p>
 <h2>ローカル検証</h2>
+<p>ヒューリスティック探索は <code>heuristic/search.hpp</code> でまとめて使えます。ビームは履歴共有と差分apply/undo、焼きなましは差分スコアと不採用時のundoを渡します。<a href="index.html#cat-heuristic">heuristicカテゴリ</a>の各ページに使用例・メモリ・停止条件を記載しています。これらのヘッダだけならBoostやlibquadmathは不要です。</p>
 <pre><code>python3 tools/check_headers.py
 python3 tools/test_bundle.py
 python3 tools/test.py --sanitize

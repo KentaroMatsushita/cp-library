@@ -1,0 +1,34 @@
+<h2>使い方</h2>
+<pre><code>#include "heuristic/beam_search.hpp"
+#include &lt;cstdlib&gt;
+namespace hs=cp_search;
+struct State { int value=0; } state;
+
+auto result=hs::beam_search&lt;int,int&gt;(state, {16,6},
+    [](const State&amp; s,auto&amp;&amp; emit) {
+        for(int move : {1,2}) emit(move, -std::abs(10-(s.value+move)));
+    },
+    [](State&amp; s,const int&amp; move) { s.value+=move; },
+    [](State&amp; s,const int&amp; move) { s.value-=move; });
+// state は探索前のまま。result.actions は最深完了層の最良手順。
+for(int move:result.actions) state.value+=move; // 最良状態を再現</code></pre>
+<p><code>beam_search&lt;Action,Score&gt;(state, options, expand, apply, undo, better, stop)</code>。<code>BeamSearchOptions{width,max_depth}</code> の順です。既定はスコア最大化。最小化は第7引数に <code>std::less&lt;Score&gt;{}</code> を渡します。<code>better(a,b)</code> は「aがbより良い」を表す厳密弱順序で、浮動スコアのNaNは入力しないでください。</p>
+<table><tr><th>コールバック</th><th>契約</th></tr>
+<tr><td>expand(state,emit)</td><td>1手先の候補を <code>emit(action,score)</code> で順に渡す。終了時に状態を変更しない。emitがfalseなら中断なのでループからreturnできる</td></tr>
+<tr><td>apply(state,const action&amp;)</td><td>1手適用。例外を投げない</td></tr>
+<tr><td>undo(state,const action&amp;)</td><td>その1手を完全に巻き戻す。例外を投げない</td></tr>
+<tr><td>stop()</td><td>省略可能。trueなら中断。時間制限ならSearchTimer等を捕捉する</td></tr></table>
+<p>評価値は呼出側が与えます。累積点を使う場合は状態に累積点を持たせ、各候補の更新後の累積点をemitします。多数の候補を生成するexpandでは <code>if(!emit(action,score)) return;</code> とすると停止に応答できます。終了した経路を別に保存する機能や、1手で複数層を進む遷移はありません。全候補は同じ1手先の層に属します。</p>
+<h2>履歴の共有とメモリ</h2>
+<p>状態本体は1個だけです。採用した手順を親参照の木で共有し、その木を差分更新・巻き戻しで巡回して次の候補を生成します。候補は全件を配列へ貯めず、上位width件だけをヒープで保持します。選択後に採用候補だけをノード化し、不要になった枝を削除して空きノードを再利用します。</p>
+<p>全ビームが共有する一本道の接頭辞は、繰り返しの巡回から外します。width=1の一本道を深さDまで探索する場合も、apply/undoはそれぞれD回です。DFSと枝回収は反復処理で、深さに比例する再帰スタックを使いません。状態に大きい配列があっても探索中にコピーせず、コピー禁止のStateも使用できます。</p>
+<p>定数サイズのAction/Scoreを想定すると、追加メモリは最悪 O(width×depth) の履歴と O(width) の候補です。実際には共通接頭辞が共有されます。履歴ノードには評価値を保存せず、操作と木のリンクだけを保持します。<code>stats.peak_nodes</code>、<code>peak_candidates</code>、<code>recycled_nodes</code> で履歴数・候補数・空きノード再利用を確認できます。</p>
+<h2>同層の重複除去</h2>
+<p><code>emit(action,score,uint64_key)</code> を使うと、同じ層の同じキーから最良の候補だけを残します。キーは「同じなら今後の遷移も等価な状態」を表すものを渡してください。キーの衝突を区別する状態比較は行いません。Zobrist hash等を渡す場合は衝突確率のある重複除去になります。重複管理も保持中の候補に限定し、過去の全候補キーを蓄積しません。</p>
+<h2>戻り値と中断</h2>
+<p><code>actions</code>、<code>score</code>、<code>depth</code>、<code>stopped</code>、<code>stats</code> を返します。選ぶのは最深の完了層での最良経路です。同点はその層の共有木DFSで先にemitされた候補を優先します。幅0・深さ0・初期状態で候補なしの場合は手順なし・scoreはnullopt。途中の層で中断した場合はその層を捨て、直前の完了層を返します。正常終了・中断・expand/比較の例外でも状態は探索前に戻ります。expand自体が状態を壊した場合やapply/undoが例外を投げる場合の復元は保証しません。</p>
+<p>Action/Scoreは既定構築やmove代入がなくても使えます。Actionはコピー可能、または例外を投げずにmove構築可能である必要があります。履歴配列の再確保中に、適用済みの操作が移動途中で失われないための制約です。move-only Actionはnoexcept moveで使用できます。</p>
+<p>総候補数C、各層の選択幅Wとすると、候補選択は最悪 O(C log W)。これに各層の上位候補の整列と、共有木を巡回するapply/undoのコストが加わります。Stateのコピーよりapply/undoが安い問題に向いています。</p>
+<h2>参考・検証</h2>
+<p><code>tools/benchmark_search.cpp</code> に任意実行の比較を用意しています。WSL Ubuntu-22.04、g++ -O2 の1回の計測では、約16KBのState・幅128・深さ120で、素朴な状態コピー版63.9ms、共有木版4.31ms、Stateコピー120,393回→0回でした。共有木版の保持候補は最大128件、同時State本体は1個です。速度は問題と環境に依存し、時間値はテストの合否条件にしていません。</p>
+<p><a href="https://trap.jp/post/2920/">jibjib: 木上のビームサーチ：高速化編</a>、<a href="https://qiita.com/rhoo/items/2f647e32f6ff2c6ee056">rhoo: 爆速ビームサーチライブラリを作る</a> の履歴共有・差分更新の考え方を参考に、本ライブラリ用に実装しました。全状態をコピーして全候補をソートする独立実装との比較、重複除去、深い一本道、コピー禁止状態、枝回収、途中停止、例外時の復元をテストしています。</p>

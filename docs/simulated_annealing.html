@@ -1,0 +1,40 @@
+<h2>使い方</h2>
+<pre><code>#include "heuristic/simulated_annealing.hpp"
+namespace hs=cp_search;
+struct State { int x=0; } state, best;
+auto score=[](int x) { return (1LL*x-3)*(1LL*x-3); };
+hs::SearchRandom random(42);
+hs::AnnealingOptions options;
+options.iteration_limit=100000;
+options.start_temperature=10;
+options.end_temperature=0.01;
+
+auto result=hs::simulated_annealing(state, score(state.x),
+    [](const State&amp;,auto&amp; rng) { return rng.index(2) ? 1 : -1; },
+    [&amp;](State&amp; s,int move) {
+        auto before=score(s.x);
+        s.x+=move;
+        return score(s.x)-before; // スコアの増分
+    },
+    [](State&amp; s,int move) { s.x-=move; },
+    options, random,
+    [&amp;](const State&amp; s,long double) { best=s; });
+// best: 最良状態、state: 最後に受理した状態
+// result.best_score / current_score / steps / accepted / improvements</code></pre>
+<p><code>simulated_annealing(state, initial_score, propose, apply, undo, options, random, on_best)</code>。既定は最小化です。最大化は <code>options.goal=AnnealingGoal::maximize</code>。<code>propose(state,random)</code> は操作を作り、<code>apply(state,move)</code> は状態を変更して「更新後スコア−更新前スコア」を返します。不採用の場合だけundoが呼ばれます。</p>
+<p>操作には巻き戻しに必要な元の値を保持できます。大きい状態でもライブラリ側はコピーせず、コピー禁止の状態も使えます。<code>on_best(const state,score)</code> は初期状態と厳密な改善時だけ呼びます。不要なら省略でき、最良状態を丸ごと保存するか、必要な情報だけ保存するかを選べます。<code>improvements</code> は初期コールバックを数えません。</p>
+<h2>終了条件と温度</h2>
+<pre><code>// 時間だけを指定。既定の反復上限を解除する。
+options.iteration_limit.reset();
+options.time_limit_seconds=1.8;
+// 両方設定した場合は先に到達した条件で終了。
+// 線形温度にする場合：
+options.schedule=hs::AnnealingSchedule::linear;</code></pre>
+<p>既定は10万反復、指数温度、最小化、温度1から0.01です。固定反復だけなら時計を読みません。同じseedと決定的コールバックで同じ探索を再現できます。時間制限時は実行環境により反復回数が変わります。</p>
+<p>時計の確認と温度の再計算はバッチ境界で行います。<code>batch_size</code> は既定256で、短い固定反復では実効バッチを小さくします。時間制限は1バッチの操作時間ぶん超過することがあります。高コストな1操作ではbatch_sizeを小さくしてください。初期on_bestの時間も時間予算に含めます。反復・時間の両方を指定した場合、温度はそれぞれの進行度の大きい方で更新します。</p>
+<p>悪化の受理確率は exp(−悪化量/温度) です。実装は悪化時だけ <code>−log(U)</code> と比較し、受理のたびにexpを計算しません。温度は有限の正値を指定します。初期スコア・差分・更新後スコアも有限値が必要で、不正な差分またはオーバーフローはその操作をundoして例外にします。スコアはlong doubleです。整数の差分を返す場合、コールバック内での整数オーバーフローにも注意してください。</p>
+<h2>計算量と契約</h2>
+<p>I反復に対して O(I) の提案・差分評価、拒否回数ぶんのundoを呼びます。作業メモリは状態1個・操作1個・乱数状態など O(1)。操作・コールバック・最良状態の保存にかかる時間とメモリは別途です。差分を繰り返し加算するため、浮動小数スコアには丸め誤差が蓄積する場合があります。精度が必要なら問題側で整数スコアを使う等を検討してください。</p>
+<p>apply/undoは互いに逆操作である必要があります。proposeは終了時に状態を変更しません。最良状態への復元はon_bestで保存した状態を使って行います。一般のコールバック例外はそのまま伝播し、コールバック自身の例外安全性は呼出側が管理します。大域最適解を保証する探索ではありません。</p>
+<h2>参考・検証</h2>
+<p><a href="https://doi.org/10.1126/science.220.4598.671">Kirkpatrick, Gelatt, Vecchi: Optimization by Simulated Annealing (1983)</a> の焼きなまし・Metropolis受理の枠組みを使います。固定seedで別式の受理確率と比較し、最小化・最大化、巻き戻し、最良状態保存、温度・乱数の端点、不正スコア、時間制限を検証しています。</p>

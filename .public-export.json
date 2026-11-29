@@ -264,6 +264,18 @@
     "verify/rational_algorithms.test.cpp",
     "verify/rational_circle.test.cpp",
     "verify/rational_compat.test.cpp",
-    "verify/rational_topology.test.cpp"
+    "verify/rational_topology.test.cpp",
+    "docs/beam_search.html",
+    "docs/notes-heuristic-search.json",
+    "docs/simulated_annealing.html",
+    "heuristic/beam_search.hpp",
+    "heuristic/search.hpp",
+    "heuristic/search_common.hpp",
+    "heuristic/simulated_annealing.hpp",
+    "tools/benchmark_search.cpp",
+    "verify/beam_search.test.cpp",
+    "verify/heuristic_compat.test.cpp",
+    "verify/search_common.test.cpp",
+    "verify/simulated_annealing.test.cpp"
   ]
 }

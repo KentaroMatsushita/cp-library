@@ -1,0 +1,30 @@
+{
+  "heuristic/beam_search.hpp": [
+    "共有木のビームサーチ",
+    "Stateをコピーせず履歴を木で共有。上位幅だけを保持し、不要な枝を回収して再利用します。",
+    "総候補Cの選択 O(C log W)＋各層の整列・共有木巡回。追加メモリ最悪 O(WD)、候補O(W)。",
+    "C++17、cp_search名前空間。beam_search<Action,Score>(state,{width,max_depth},expand,apply,undo,better,stop)。emit(action,score[,uint64_key])、greaterで最大化、lessで最小化。同層keyは等価状態の識別子で、衝突は区別しない。apply/undoは逆操作かつ例外なし。Stateは戻り時に復元。Actionはcopy可能またはnoexcept moveが必要。返却は最深完了層のactions/optional score/depth/stopped/stats。",
+    "struct State { int x=0; } state;\nauto result=cp_search::beam_search<int,int>(state,{100,20},\n    [](const State& s,auto&& emit){emit(1,s.x+1);emit(2,s.x+2);},\n    [](State& s,const int& m){s.x+=m;},\n    [](State& s,const int& m){s.x-=m;});"
+  ],
+  "heuristic/simulated_annealing.hpp": [
+    "差分更新の焼きなまし",
+    "差分更新と不採用時の巻き戻しで状態コピーを省く焼きなまし。反復・時間制限、最小化・最大化に対応。",
+    "I反復でO(I)回の提案・差分更新。追加メモリO(1)、問題固有の操作と最良状態保存は別。",
+    "C++17、cp_search名前空間。simulated_annealing(state,initial_score,propose,apply,undo,options,random,on_best)。applyはnew_score-old_scoreを返し、不採用だけundo。最小化・指数温度が既定。on_bestは初期と厳密改善時。スコアはlong doubleの有限値。current_score/best_score/steps/accepted/improvementsを返し、終了時stateは最後の受理状態。",
+    "cp_search::SearchRandom random(42);\ncp_search::AnnealingOptions options;\noptions.iteration_limit=1000000;\noptions.start_temperature=10; options.end_temperature=0.01;\n// propose(state,rng)->Move / apply(state,move)->delta / undo(state,move)\nauto result=cp_search::simulated_annealing(state,initial_score,propose,apply,undo,options,random);"
+  ],
+  "heuristic/search_common.hpp": [
+    "探索用の乱数・タイマー",
+    "seed固定のSplitMix64と、steady_clockによる時間予算。焼きなましやビームの中断判定に使います。",
+    "乱数・時計操作は通常O(1)。indexとuniform_openの再抽選は期待O(1)。",
+    "cp_search::SearchRandom(seed)、operator()はuint64、uniform()は[0,1)、uniform_open()は(0,1)、index(n)は偏りのない[0,n)。n=0は例外。SearchTimer(seconds,started)のelapsed/remaining/expired/progress。時間は有限の非負、0は即終了。URBGとしてstd::shuffleでも使用可能。",
+    "cp_search::SearchRandom random(42);\nauto i=random.index(100);\nauto u=random.uniform();\ncp_search::SearchTimer timer(1.8);\nwhile(!timer.expired()) { /* 探索 */ }"
+  ],
+  "heuristic/search.hpp": [
+    "探索ライブラリ一括include",
+    "共有木ビームサーチと差分焼きなましをまとめて読み込みます。Bundleで依存も一括コピーできます。",
+    "各探索アルゴリズムの説明を参照。",
+    "C++17、cp_search名前空間。共通テンプレート、Boost、libquadmath等の外部依存なし。個別headerも単独include可能。",
+    "#include \"heuristic/search.hpp\"\ncp_search::BeamSearchOptions beam_options{100,100};\ncp_search::AnnealingOptions annealing_options;"
+  ]
+}

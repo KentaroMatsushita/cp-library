@@ -6,7 +6,9 @@ import subprocess
 import tempfile
 
 ROOT=Path(__file__).resolve().parents[1]
-headers=['geometry/scalar.hpp','fraction/rational.hpp','geometry/rational.hpp',
+headers=['heuristic/search_common.hpp','heuristic/beam_search.hpp',
+         'heuristic/simulated_annealing.hpp','heuristic/search.hpp',
+         'geometry/scalar.hpp','fraction/rational.hpp','geometry/rational.hpp',
          'geometry/base.hpp','geometry/convex.hpp','geometry/halfplane.hpp',
          'geometry/circle.hpp','geometry/algorithms.hpp','geometry/delaunay.hpp',
          'geometry/voronoi.hpp','geometry/power_diagram.hpp','geometry/geometry.hpp',
@@ -63,7 +65,12 @@ int main() {
     output=temporary/'linked'
     subprocess.run([compiler,*flags,str(source_a),str(source_b),'-o',str(output)],check=True)
     subprocess.run([str(output)],check=True)
+    source_a.write_text('#include "heuristic/search.hpp"\nstd::uint64_t search_sample() {return cp_search::SearchRandom(0)();}\n')
+    source_b.write_text('#include "heuristic/search.hpp"\nstd::uint64_t search_sample(); int main() {return search_sample()!=0?0:1;}\n')
+    subprocess.run([compiler,*flags,str(source_a),str(source_b),'-o',str(output)],check=True)
+    subprocess.run([str(output)],check=True)
     source.write_text('''#include "geometry/rational.hpp"
+#include "heuristic/search.hpp"
 #include "my_template.hpp"
 int main() {
     cp_geometry::Rational value(1,3);

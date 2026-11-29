@@ -320,6 +320,21 @@ int main() {
     assert(exact_disk && exact_disk->center==RP(Q(1,6),Q(1,14)) && exact_disk->radius_squared==Q(29,882));
     CP_DECLARE_VEC2(int, values, 2, 3, 4);
     assert(values[1][2]==4 && CP_BIT_TEST(8|1,3)==1);
+    struct SearchState { int value=0; } search_state;
+    const auto beam=cp_search::beam_search<int,int>(search_state,{4,3},
+        [](const SearchState& s,auto&& emit) {emit(1,s.value+1);emit(2,s.value+2);},
+        [](SearchState& s,const int& move) {s.value+=move;},
+        [](SearchState& s,const int& move) {s.value-=move;});
+    assert(search_state.value==0 && beam.depth==3 && beam.score && *beam.score==6);
+    cp_search::AnnealingOptions annealing_options;
+    annealing_options.iteration_limit=3;
+    annealing_options.goal=cp_search::AnnealingGoal::maximize;
+    cp_search::SearchRandom search_random(42);
+    const auto annealing=cp_search::simulated_annealing(search_state,0,
+        [](const SearchState&,auto&) {return 1;},
+        [](SearchState& s,int move) {s.value+=move;return move;},
+        [](SearchState& s,int move) {s.value-=move;},annealing_options,search_random);
+    assert(annealing.steps==3 && annealing.best_score==3 && search_state.value==3);
 #if defined(__SIZEOF_FLOAT128__) && __has_include(<quadmath.h>)
     using F=__float128;
     const F gap=scalar_ldexp(F(1),-90);
@@ -332,7 +347,8 @@ int main() {
 '''
     pasted_headers = ('geometry/geometry.hpp', 'geometry/minimum_enclosing_circle.hpp',
                       'geometry/maximum_inscribed_circle.hpp', 'data_structure/kd_tree.hpp',
-                      'geometry/directed_line_enumeration.hpp', 'geometry/rational.hpp')
+                      'geometry/directed_line_enumeration.hpp', 'geometry/rational.hpp',
+                      'heuristic/search.hpp')
     combined = '#include "my_template.hpp"\n'
     combined += ''.join('#include "'+header+'"\n' for header in pasted_headers)
     combined += entry_body
