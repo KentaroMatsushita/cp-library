@@ -1,0 +1,70 @@
+<h2>有向直線の列挙と左側の点数</h2>
+<p>異なる入力点 <code>points[i]</code>、<code>points[j]</code> で決まる有向直線 <code>i → j</code> を列挙し、その<strong>厳密に左側</strong>にある入力点の個数を返します。<code>i != j</code> の全順序対が対象で、コールバックは合計 <code>N(N−1)</code> 回呼ばれます。</p>
+<p>左側の条件は <code>cross(points[j]-points[i], points[k]-points[i]) &gt; 0</code> です。i、j 自身と、直線上にある他の点は数えません。点数は <code>0..N−2</code>。0点・1点の入力ではコールバックを呼びません。</p>
+<pre><code>#include "geometry/directed_line_enumeration.hpp"
+namespace cg = cp_geometry;
+std::vector&lt;cg::Point&gt; points{{0,0},{2,0},{0,2},{1,0}};
+
+std::size_t no_left = 0;
+cg::for_each_directed_line(points,
+    [&amp;](std::size_t i, std::size_t j, std::size_t left_count) {
+        if (left_count == 0) ++no_left;
+        // i=0, j=1 なら left_count=1。
+        // points[3] は直線上なので数えません。
+    });
+</code></pre>
+<p>既定版 <code>for_each_directed_line</code> は決定的 O(N²) 時間・O(N²) 追加メモリです。最初のコールバックを呼ぶ前に、点群の双対直線配置を構築します。</p>
+<p>既定版と後述の省メモリ版は、始点 i を入力順に選び、相手 j を +x 軸から反時計回りの偏角順に返します。同じ方向なら j の入力添字順です。</p>
+<h2>左側の点数が小さい順に列挙</h2>
+<p><code>for_each_directed_line_by_left_count</code> は同じ順序対を <code>left_count</code> の非減少順で返します。同数の記録は既定版の列挙順を保ちます。</p>
+<pre><code>std::vector&lt;std::pair&lt;std::size_t,std::size_t&gt;&gt; first_ten;
+cg::for_each_directed_line_by_left_count(points,
+    [&amp;](std::size_t i, std::size_t j, std::size_t left_count) {
+        if (first_ten.size() &lt; 10) first_ten.emplace_back(i,j);
+        // left_count は前の呼び出し以上になります。
+    });
+</code></pre>
+<p>昇順版は全ての結果を数え上げ、点数ごとのバケットへ格納してから呼び出します。先頭の数件だけを使う場合も、内部では全順序対を列挙・保存します。</p>
+<h2>省メモリ版</h2>
+<p><code>for_each_directed_line_low_memory</code> は、同じ添字・左側点数・列挙順を O(N² log N) 時間・O(N) 追加メモリで返します。各始点について方向を偏角ソートし、二本のポインタで左側点数を求める実装です。</p>
+<pre><code>cg::for_each_directed_line_low_memory(points,
+    [](std::size_t i, std::size_t j, std::size_t left_count) {
+        // 点群の大きさに対して線形の追加メモリで逐次処理
+    });
+</code></pre>
+<h2>入力・向き・コールバック</h2>
+<ul>
+<li>返す i、j は呼び出し開始時の入力配列の添字です。関数は入力配列を並べ替えません。</li>
+<li>座標は有限値が必要です。同一座標の重複点は <code>std::invalid_argument</code> です。重複は判定に使う座標の完全一致で扱います。</li>
+<li>開始時に座標のスナップショットを O(N) メモリで保持します。コールバックで元の入力を変更しても、その走査の添字・点数・順序には影響しません。</li>
+<li>コールバックの戻り値は無視され、false を返しても列挙は止まりません。コールバックが投げた例外は呼び出し元へ伝わります。</li>
+<li>同一直線上に3点以上あっても構いません。同じ向きの点と反対向きの点のどちらも、直線上の点として除外します。</li>
+<li>i → j と j → i は別々に返します。反対向きでは左側と右側が入れ替わります。直線上に他の点があると、2つの左側個数の和は N−2 より小さくなります。</li>
+</ul>
+<h2>点型と向きの判定</h2>
+<p>3つの関数とも <code>std::vector&lt;PointType&gt;</code> を受け取り、public な <code>.x</code> と <code>.y</code> を参照します。<code>cp_geometry::Point</code> のほか、64bit 以下の整数型、または浮動小数点型の座標を持つ構造体を渡せます。</p>
+<pre><code>struct IntegerPoint { std::int64_t x, y; };
+std::vector&lt;IntegerPoint&gt; integer_points{{0,0},{2,0},{0,2}};
+cg::for_each_directed_line(integer_points,
+    [](std::size_t i, std::size_t j, std::size_t left_count) {
+        // 整数座標のまま判定
+    });
+</code></pre>
+<p>x、y とも整数型の場合は、元の整数座標のまま、符号と unsigned 128bit の積の比較で向きを厳密に判定します。符号付き・符号なし64bitの全範囲に対応します。このヘッダは <code>__int128</code> を利用するため、C++17 の GCC / Clang を対象とします。</p>
+<p>整数と浮動の混合型を含む他の座標型は、<code>Real = long double</code> へ変換して重複と向きを判定します。<code>Point</code> などの浮動小数点座標も、全座標が符号付き64bitの整数として表せる場合は整数経路を使います。それ以外は Delaunay と共通の浮動小数点展開による向き判定を使います。二進浮動小数点・最近接丸め <code>FE_TONEAREST</code> と、Delaunay の指数範囲の条件が必要です。GCC ではこのヘッダの計算に fast-math を使わない設定を適用し、Clang の浮動経路では fast-math を無効にしてください。入力時の丸めや点型への変換で失われた桁は復元しません。大きな整数を扱う場合は、整数型の構造体で渡してください。</p>
+<h2>計算量とメモリ</h2>
+<table><thead><tr><th>API</th><th>時間</th><th>追加メモリ</th></tr></thead><tbody>
+<tr><td>for_each_directed_line(points, callback)</td><td>決定的 O(N²)</td><td>O(N²)</td></tr>
+<tr><td>for_each_directed_line_by_left_count(points, callback)</td><td>決定的 O(N²)</td><td>O(N²)、既定版よりバケット分が増加</td></tr>
+<tr><td>for_each_directed_line_low_memory(points, callback)</td><td>O(N² log N)</td><td>O(N)</td></tr>
+</tbody></table>
+<p>表はコールバック1回を O(1) とした計算量です。3版とも N(N−1) 回の出力自体に Ω(N²) 時間が必要です。</p>
+<p>既定版は、各双対直線上の前後関係を <code>std::uint32_t</code> の表で保持します。表は <code>2N(N+2)</code> 要素で、これだけで約 <code>8N(N+2) bytes</code> を使い、ほかに O(N) の作業領域が加わります。たとえば N=5000 なら表だけで約200MBです。</p>
+<p>点数順版は、さらに各順序対を <code>std::size_t</code> 1個に符号化してバケットへ格納します。64bit 環境では記録本体に約 <code>8N(N−1) bytes</code> が加わり、バケット配列の余剰容量も必要です。メモリ制限が厳しい場合は省メモリ版を使ってください。</p>
+<p>表の頂点 ID は uint32_t、配列の長さは size_t と vector の容量上限で検査します。表現できない大きさでは <code>std::length_error</code>、必要メモリを確保できない場合は <code>std::bad_alloc</code> となることがあります。</p>
+<h2>O(N²) 版の仕組み</h2>
+<p>入力点を双対直線へ写し、直線配置を1本ずつ追加して構築します。新しい直線が通る領域の境界をたどる zone walk を使います。Zone theorem により、i 本目の挿入で調べる境界の総数は O(i) なので、全体で O(N²) です。各直線上の交点の並びから、全始点の偏角順を個別の比較ソートなしで取り出します。</p>
+<p>同じ交点に複数の直線が集まる場合は、その交点重複を組合せ的に分離して扱います。その後、<strong>元の共線グループを再統合して左側点数を補正</strong>します。元の点群に対する個数を返し、直線上にある点は全て除外します。平行な双対直線に対応する元平面の垂直方向も処理します。</p>
+<p>点数順版は <code>0..N−2</code> の点数による安定バケット分けを使います。全記録の比較ソートは行わず、全体 O(N²) を保ちます。</p>
+<h2>参考</h2>
+<p><a href="https://ti.inf.ethz.ch/ew/courses/Geo23/lecture/gca23-10.pdf">ETH Zürich, Geometry: C&amp;A 2023 — Chapter 10: Arrangements</a> の逐次構築・Zone theorem と rotation system の説明を参考にしました。コードは本ライブラリ向けに独立に実装しています。</p>

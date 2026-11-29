@@ -12,7 +12,8 @@ ROOT_FILES = ('my_template.hpp', 'cht.cpp', 'monge_rowmin.cpp', 'monotone-minima
 SUPPORT_FILES = ('ac-library/atcoder/maxflow', 'ac-library/atcoder/maxflow.hpp',
                  'ac-library/atcoder/internal_queue', 'ac-library/atcoder/internal_queue.hpp',
                  'ac-library/atcoder/LICENSE',
-                 'geometry/detail/macro_push.hpp', 'geometry/detail/macro_pop.hpp')
+                 'geometry/detail/macro_push.hpp', 'geometry/detail/macro_pop.hpp',
+                 'geometry/detail/directed_line_arrangement.hpp')
 
 def sources():
     result = []

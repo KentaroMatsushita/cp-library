@@ -10,6 +10,7 @@ headers=['geometry/base.hpp','geometry/convex.hpp','geometry/halfplane.hpp',
          'geometry/circle.hpp','geometry/algorithms.hpp','geometry/delaunay.hpp',
          'geometry/voronoi.hpp','geometry/power_diagram.hpp','geometry/geometry.hpp',
          'geometry/minimum_enclosing_circle.hpp','geometry/maximum_inscribed_circle.hpp',
+         'geometry/directed_line_enumeration.hpp',
          'data_structure/kd_tree.hpp',
          '.vscode/geometry/geometry.hpp','.vscode/geometry/Points.cpp',
          'tree/HLD.cpp','tree/tree_compressing.cpp','tree/tree_util.hpp','data_structure/Wavelet_Matrix.cpp',
@@ -23,6 +24,36 @@ with tempfile.TemporaryDirectory(prefix='cp-headers-') as folder:
         source.write_text(f'#include "{header}"\nint main() {{}}\n')
         subprocess.run([compiler,*flags,'-fsyntax-only',str(source)],check=True)
         print('Standalone:',header,flush=True)
+    # Pre-included <cmath> wrappers may carry fast-math assumptions. The new
+    # directed-line API must reject NaNs before any float-to-integer conversion.
+    source=temporary/'directed_flags.cpp'
+    source.write_text('''#include <cmath>
+#include <limits>
+#include "geometry/directed_line_enumeration.hpp"
+int main() {
+    bool rejected=false;
+    try {
+        std::vector<cp_geometry::Point> bad{{std::numeric_limits<long double>::quiet_NaN(),0}};
+        cp_geometry::for_each_directed_line(bad,[](auto,auto,auto){});
+    } catch(const std::invalid_argument&) { rejected=true; }
+    if(!rejected) return 1;
+    std::vector<cp_geometry::Point> p{{0,0},{0.25L,0},{0,0.25L}};
+    std::size_t calls=0,sum=0;
+    try {
+        cp_geometry::for_each_directed_line(p,[&](auto,auto,auto left){++calls;sum+=left;});
+    } catch(const std::invalid_argument&) {
+#if defined(__clang__)
+        return 0;
+#else
+        return 2;
+#endif
+    }
+    return calls==6 && sum==3 ? 0:3;
+}
+''')
+    flagged=temporary/'directed_flags'
+    subprocess.run([compiler,*flags,'-O3','-ffast-math',str(source),'-o',str(flagged)],check=True)
+    subprocess.run([str(flagged)],check=True)
     # Detect non-inline functions / header globals that break ordinary linking.
     source_a=temporary/'a.cpp'
     source_b=temporary/'b.cpp'

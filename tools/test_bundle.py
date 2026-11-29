@@ -222,10 +222,27 @@ int main() {
     cp_spatial::KDTree2D tree({{0,0},{3,4},{8,0}});
     auto neighbor=tree.nearest({2,3});
     assert(neighbor && neighbor->id==1);
+    std::vector<Point> sites{{0,0},{1,0},{0,1}};
+    std::size_t lines=0, left_sum=0;
+    for_each_directed_line(sites,[&](std::size_t i,std::size_t j,std::size_t left) {
+        assert(i!=j); ++lines; left_sum+=left;
+    });
+    assert(lines==6 && left_sum==3);
+    std::size_t low_memory_lines=0;
+    for_each_directed_line_low_memory(sites,[&](std::size_t,std::size_t,std::size_t) {
+        ++low_memory_lines;
+    });
+    assert(low_memory_lines==6);
+    std::size_t previous=0, sorted_lines=0;
+    for_each_directed_line_by_left_count(sites,[&](std::size_t,std::size_t,std::size_t left) {
+        assert(left>=previous); previous=left; ++sorted_lines;
+    });
+    assert(sorted_lines==6 && previous==1);
 }
 '''
     pasted_headers = ('geometry/geometry.hpp', 'geometry/minimum_enclosing_circle.hpp',
-                      'geometry/maximum_inscribed_circle.hpp', 'data_structure/kd_tree.hpp')
+                      'geometry/maximum_inscribed_circle.hpp', 'data_structure/kd_tree.hpp',
+                      'geometry/directed_line_enumeration.hpp')
     combined = '#include "my_template.hpp"\n'
     combined += ''.join('#include "'+header+'"\n' for header in pasted_headers)
     combined += entry_body

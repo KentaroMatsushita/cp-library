@@ -65,6 +65,7 @@ auto cell=cg::power_cell(weighted,0,{-5,-5},{5,5}); // 重み付き1セル O(N l
 - `data_structure/kd_tree.hpp`: 最近点・k 近傍・閉矩形内の列挙と個数・閉円板検索。`cp_spatial::KDTree2D`、元の入力 ID を保持。
 - `geometry/minimum_enclosing_circle.hpp`: 点集合の最小包含円。ランダム増分法で期待 O(N)。
 - `geometry/maximum_inscribed_circle.hpp`: 凸多角形 O(N log N + IN) と一般単純多角形の最大内接円。円板全体を内部に収め、半径の絶対誤差と探索上限を指定。`upper_bound` と `converged` で終了状態を確認できます。
+- `geometry/directed_line_enumeration.hpp`: 全 N(N−1) 有向ペアと厳密に左側の点数を `callback(i,j,left_count)` で走査。通常版 `for_each_directed_line` と点数昇順版 `for_each_directed_line_by_left_count` は O(N²) 時間・O(N²) 追加メモリ。省メモリ版 `for_each_directed_line_low_memory` は O(N² log N) 時間・O(N) 追加メモリ。共線点は除外し、重複座標は例外。整数型の点なら signed/unsigned64 全範囲を厳密に判定します（GCC/Clang）。
 
 必要環境は Python 3.10+ と GCC/Clang の C++17。追加の Python パッケージや外部ジャッジ接続は不要です。一部の既存 SIMD ライブラリのテストには AVX2/BMI2/POPCNT が必要です。
 

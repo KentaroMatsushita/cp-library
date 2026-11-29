@@ -10,3 +10,4 @@
 #include "power_diagram.hpp"
 #include "minimum_enclosing_circle.hpp"
 #include "maximum_inscribed_circle.hpp"
+#include "directed_line_enumeration.hpp"

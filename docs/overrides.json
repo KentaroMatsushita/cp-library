@@ -65,5 +65,8 @@
   },
   "data_structure/kd_tree.hpp": {
     "detail": "kd_tree.html"
+  },
+  "geometry/directed_line_enumeration.hpp": {
+    "detail": "directed_line_enumeration.html"
   }
 }

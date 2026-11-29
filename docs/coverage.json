@@ -148,5 +148,8 @@
   ],
   "verify/kd_tree.test.cpp": [
     "data_structure/kd_tree.hpp"
+  ],
+  "verify/directed_line_enumeration.test.cpp": [
+    "geometry/directed_line_enumeration.hpp"
   ]
 }
