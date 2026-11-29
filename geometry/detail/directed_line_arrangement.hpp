@@ -1,5 +1,4 @@
 #pragma once
-#include "macro_push.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -318,4 +317,3 @@ inline void arrangement_enumerate(const Predicates& predicates, Callback& callba
 
 } // namespace directed_line_detail
 } // namespace cp_geometry
-#include "macro_pop.hpp"

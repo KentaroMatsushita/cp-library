@@ -1,19 +1,4 @@
-#define INT(...) kd_tree_preserves_INT(__VA_ARGS__)
-#define min(first, second) kd_tree_preserves_min(first, second)
-#define max(first, second) kd_tree_preserves_max(first, second)
 #include "data_structure/kd_tree.hpp"
-#ifndef INT
-#error KD-tree removed the caller INT macro
-#endif
-#ifndef min
-#error KD-tree removed the caller min macro
-#endif
-#ifndef max
-#error KD-tree removed the caller max macro
-#endif
-#undef INT
-#undef min
-#undef max
 #include <algorithm>
 #include <cassert>
 #include <chrono>

@@ -1,5 +1,4 @@
 #pragma once
-#include "detail/macro_push.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -265,4 +264,3 @@ inline CircleTangents common_tangents(const Circle& first, const Circle& second)
 }
 
 } // namespace cp_geometry
-#include "detail/macro_pop.hpp"

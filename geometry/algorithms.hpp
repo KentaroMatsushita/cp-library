@@ -1,5 +1,4 @@
 #pragma once
-#include "detail/macro_push.hpp"
 #include "convex.hpp"
 #include <algorithm>
 #include <cmath>
@@ -178,4 +177,3 @@ inline Point reflection(const Line& line, Point point) {
 }
 
 } // namespace cp_geometry
-#include "detail/macro_pop.hpp"

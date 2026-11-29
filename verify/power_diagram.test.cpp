@@ -7,28 +7,7 @@
 #include <stdexcept>
 #include <vector>
 
-#define INT(value) int value
-#define IN(...) caller_input(__VA_ARGS__)
-#define OUT(...) caller_output(__VA_ARGS__)
-#define ON 54321
-#define min(first, second) ((first) < (second) ? (first) : (second))
-#define max(first, second) ((first) > (second) ? (first) : (second))
-#define all(value) (value).begin(), (value).end()
-#define rep(index, count) for (int index = 0; index < (count); ++index)
 #include "geometry/power_diagram.hpp"
-static_assert(min(3, 4) == 3 && max(3, 4) == 4 && ON == 54321);
-#ifndef INT
-#error INT must be preserved
-#endif
-#ifndef IN
-#error IN must be preserved
-#endif
-#ifndef OUT
-#error OUT must be preserved
-#endif
-#undef min
-#undef max
-#undef ON
 
 using namespace cp_geometry;
 

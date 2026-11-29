@@ -1,5 +1,4 @@
 #pragma once
-#include "detail/macro_push.hpp"
 #include "base.hpp"
 #include <algorithm>
 #include <cmath>
@@ -425,5 +424,3 @@ convex_polygon_maximum_inscribed_circle(const std::vector<Point>& polygon, Real 
                   });
 }
 } // namespace cp_geometry
-
-#include "detail/macro_pop.hpp"

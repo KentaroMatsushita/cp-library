@@ -1,5 +1,4 @@
 #pragma once
-#include "detail/macro_push.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -122,4 +121,3 @@ inline std::optional<Circle> minimum_enclosing_circle(
 }
 
 } // namespace cp_geometry
-#include "detail/macro_pop.hpp"

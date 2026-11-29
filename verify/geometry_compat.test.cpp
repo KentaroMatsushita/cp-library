@@ -1,20 +1,8 @@
 #include "my_template.hpp"
 #include <sstream>
-#define min(a,b) forbidden_min_macro(a,b)
-#define max(a,b) forbidden_max_macro(a,b)
-#define ON 7123
 #include "geometry/geometry.hpp"
+#include "data_structure/kd_tree.hpp"
 using namespace cp_geometry;
-#ifndef min
-#error caller min macro was removed
-#endif
-#ifndef max
-#error caller max macro was removed
-#endif
-static_assert(ON==7123, "caller ON macro changed");
-#undef min
-#undef max
-#undef ON
 
 int main() {
     std::istringstream input("7");
@@ -28,4 +16,6 @@ int main() {
     assert(square.contains({0,1})==Location::boundary);
     assert(square.contains({3,1})==Location::outside);
     std::vector<int> values{3,1,2}; std::sort(all(values)); assert(values.front()==1);
+    cp_spatial::KDTree2D tree(square.vertices());
+    assert(tree.nearest({0,0})->id==0);
 }

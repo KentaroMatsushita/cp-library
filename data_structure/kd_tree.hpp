@@ -1,10 +1,5 @@
 #pragma once
 
-// Keep common Windows min/max macros intact around the standard headers.
-#pragma push_macro("min")
-#pragma push_macro("max")
-#undef min
-#undef max
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -409,6 +404,3 @@ public:
 };
 
 } // namespace cp_spatial
-
-#pragma pop_macro("max")
-#pragma pop_macro("min")

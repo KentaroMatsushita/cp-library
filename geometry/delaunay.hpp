@@ -1,5 +1,4 @@
 #pragma once
-#include "detail/macro_push.hpp"
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC push_options
 #pragma GCC optimize("no-fast-math")
@@ -314,4 +313,3 @@ inline DelaunayTriangulation delaunay_triangulation(const std::vector<Point>& po
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC pop_options
 #endif
-#include "detail/macro_pop.hpp"

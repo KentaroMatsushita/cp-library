@@ -1,4 +1,5 @@
 #include "geometry/geometry.hpp"
+#include "data_structure/kd_tree.hpp"
 #include "my_template.hpp"
 #include <sstream>
 using namespace cp_geometry;
@@ -12,4 +13,6 @@ int main() {
     auto region=half_plane_intersection(inequalities);
     assert(region.kind==RegionKind::POLYGON);
     assert(std::abs(polygon_area(region.polygon)-4)<1e-10L);
+    cp_spatial::KDTree2D tree(std::vector<Point>{{0,0},{2,0},{0,2}});
+    assert(tree.nearest({2,0})->id==1);
 }

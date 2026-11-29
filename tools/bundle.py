@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Flatten allowlisted local includes without evaluating C++ conditionals.
+"""Flatten published local includes, retaining standard includes by default.
 
 Comments, string literals, and escaped newlines are recognized lexically.
-Unconditional #pragma once is replaced by a per-file guard; conditional
-#pragma once is rejected explicitly. The default output removes all actual
-include directives; standard headers must be read by the caller beforehand.
-Macro/local include operands that cannot be resolved are still reported.
+Unconditional pragma-once headers are deduplicated without generated guards.
+Literal #if conditions and alternative branches are tracked conservatively;
+ambiguous repeated conditional pragma-once inclusion is rejected explicitly.
+Use --no-system-includes for an include-free submission fragment. Unresolved
+macro/local include operands are reported in either mode.
 Each Bundler caches an immutable source snapshot for one site build.
 """
 import argparse
 from dataclasses import dataclass
-import hashlib
 from pathlib import Path, PurePosixPath
 import re
 
@@ -36,6 +36,15 @@ class SourceLine:
     visible: str
     offsets: list[int]
     directive: bool
+
+
+@dataclass
+class ConditionalFrame:
+    before: tuple[set[str], set[str]]
+    parent_active: bool
+    remaining: bool
+    outcomes: list[tuple[set[str], set[str]]]
+    had_else: bool = False
 
 
 INCLUDE = re.compile(r'^\s*#\s*include\s*([<"])([^>"\n]+)([>"])([^\n]*)$')
@@ -159,6 +168,38 @@ def remove_directive(line, finish):
     return rendered if rendered.endswith('\n') else rendered+'\n'
 
 
+def constant_condition(expression):
+    """Recognize literal conditions; never guess the value of caller macros."""
+    expression = expression.strip()
+    while expression.startswith('(') and expression.endswith(')'):
+        balance = 0
+        encloses_all = True
+        for index, character in enumerate(expression):
+            if character == '(':
+                balance += 1
+            elif character == ')':
+                balance -= 1
+            if balance == 0 and index != len(expression)-1:
+                encloses_all = False
+                break
+        if not encloses_all or balance != 0:
+            break
+        expression = expression[1:-1].strip()
+    if expression.startswith('!') and not expression.startswith('!='):
+        value = constant_condition(expression[1:])
+        return None if value is None else not value
+    if not re.fullmatch(r'(?:0[xX][0-9a-fA-F]+|0[bB][01]+|[0-9]+)[uUlL]*', expression):
+        return None
+    literal = re.sub(r'[uUlL]+$', '', expression)
+    try:
+        base = 16 if literal.lower().startswith('0x') else \
+               2 if literal.lower().startswith('0b') else \
+               8 if len(literal) > 1 and literal.startswith('0') else 10
+        return int(literal, base) != 0
+    except ValueError:
+        return None
+
+
 class Bundler:
     def __init__(self, root=ROOT, allowed=None):
         self.root = Path(root).resolve()
@@ -262,40 +303,85 @@ class Bundler:
                     result.append(resolved)
         return result
 
-    def bundle(self, path, *, keep_system_includes=False):
-        """Expand published dependencies and, by default, remove every include.
+    def bundle(self, path, *, keep_system_includes=True):
+        """Expand dependencies once per preprocessing path, with no new guards.
 
-        keep_system_includes=True preserves standard and unresolved directives,
-        matching the former standalone output. required_includes lists those
-        unexpanded directives in both modes, normalized and deduplicated.
-        Neither mode evaluates #if.
+        Standard/unresolved directives remain by default; explicit False makes
+        an include-free fragment. required_includes reports the same external
+        directives in either mode. Caller-dependent conditions are not guessed.
         """
         dependencies, unresolved, required_includes, active = [], [], [], []
+        definite, possible = set(), set()
 
         def require_include(directive):
             if directive not in required_includes:
                 required_includes.append(directive)
 
         def expand(current):
+            nonlocal definite, possible
             lines, once, guarded = self.parsed_source(current)
             if current in active:
                 if once or guarded:
                     return ''
                 raise BundleError('Unguarded include cycle: ' + ' -> '.join([*active, current]))
-            active.append(current)
-            result = []
-            guard = 'CP_LIBRARY_BUNDLE_' + hashlib.sha256(current.encode()).hexdigest().upper()
             if once:
-                result += [f'#ifndef {guard}\n#define {guard}\n']
-            result.append(f'#line 1 "{current}"\n')
+                if current in definite:
+                    return ''
+                if current in possible and not guarded:
+                    raise BundleError(
+                        f'Conditional pragma-once dependency may be repeated: {current}; '
+                        'use a source include guard or an unconditional dependency include')
+                definite.add(current)
+                possible.add(current)
+            active.append(current)
+            result = [f'#line 1 "{current}"\n']
+            frames = []
+            active_branch = True
             for line in lines:
+                directive = DIRECTIVE.match(line.visible) if line.directive else None
+                keyword = directive[1] if directive else None
+                if keyword in ('if', 'ifdef', 'ifndef'):
+                    truth = constant_condition(line.visible[directive.end():]) if keyword == 'if' else None
+                    frames.append(ConditionalFrame((definite.copy(), possible.copy()), active_branch,
+                                                   active_branch and truth is not True, []))
+                    active_branch = active_branch and truth is not False
+                    result.append(line.original if line.original.endswith('\n') else line.original+'\n')
+                    continue
+                if keyword in ('elif', 'else', 'endif'):
+                    if not frames:
+                        raise BundleError(f'Unmatched #{keyword}: {current}:{line.number}')
+                    frame = frames[-1]
+                    if active_branch:
+                        frame.outcomes.append((definite.copy(), possible.copy()))
+                    definite, possible = frame.before[0].copy(), frame.before[1].copy()
+                    if keyword == 'endif':
+                        if frame.parent_active and frame.remaining:
+                            frame.outcomes.append(frame.before)
+                        if frame.outcomes:
+                            definite = set.intersection(*(outcome[0] for outcome in frame.outcomes))
+                            possible = set.union(*(outcome[1] for outcome in frame.outcomes))
+                        frames.pop()
+                        active_branch = frame.parent_active
+                    else:
+                        if frame.had_else:
+                            raise BundleError(f'Unexpected #{keyword} after #else: {current}:{line.number}')
+                        if keyword == 'else':
+                            active_branch = frame.parent_active and frame.remaining
+                            frame.remaining = False
+                            frame.had_else = True
+                        else:
+                            truth = constant_condition(line.visible[directive.end():])
+                            active_branch = frame.parent_active and frame.remaining and truth is not False
+                            if truth is True:
+                                frame.remaining = False
+                    result.append(line.original if line.original.endswith('\n') else line.original+'\n')
+                    continue
                 if line.directive and PRAGMA_ONCE.fullmatch(line.visible.rstrip('\r\n')):
                     finish = re.search(r'once\b', line.visible).end()
                     result.append(remove_directive(line, finish))
                     continue
                 match = include_match(line)
                 if not match:
-                    directive = DIRECTIVE.match(line.visible) if line.directive else None
                     if directive and directive[1] == 'include':
                         operand = line.visible[directive.end():].strip()
                         require_include('#include'+(' '+operand if operand else ''))
@@ -313,6 +399,9 @@ class Bundler:
                         raise BundleError(f'Unexpected tokens after include: {current}:{line.number}')
                     if child not in dependencies:
                         dependencies.append(child)
+                    if not active_branch:
+                        result.append(remove_directive(line, len(line.visible.rstrip())))
+                        continue
                     start = line.visible.index('#')
                     finish = match.end(3)
                     # Keep comments before/after the directive, including a
@@ -334,14 +423,14 @@ class Bundler:
                         label = f'{current}: {match[2]}'
                         if label not in unresolved:
                             unresolved.append(label)
-            if once:
-                result.append(f'#endif // {guard}\n')
+            if frames:
+                raise BundleError(f'Unclosed conditional directive: {current}')
             active.pop()
             return ''.join(result)
 
-        # Expand guarded files at each occurrence. A textual global "seen" set
-        # incorrectly deletes an include after its first occurrence in #if 0.
-        # Guardless macro_push/pop helpers must also execute on every inclusion.
+        # Seen state is branch-local. A header first encountered under #if 0 is
+        # not consumed, and exhaustive branches merge their definite includes.
+        # Guardless X-macro helpers still execute on every inclusion.
         code = expand(path)
         if not keep_system_includes:
             code = '// Read the required standard headers before this bundle.\n'+code
@@ -352,8 +441,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', help='Published path, e.g. geometry/voronoi.hpp')
     parser.add_argument('-o', '--output', type=Path)
-    parser.add_argument('--keep-system-includes', action='store_true',
-                        help='Keep standard and unresolved include directives (legacy standalone mode).')
+    include_mode = parser.add_mutually_exclusive_group()
+    include_mode.add_argument('--keep-system-includes', action='store_true',
+                              help='Keep standard and unresolved includes (the default; compatibility flag).')
+    include_mode.add_argument('--no-system-includes', dest='keep_system_includes', action='store_false',
+                              help='Remove all remaining includes; read required headers before the bundle.')
+    parser.set_defaults(keep_system_includes=True)
     args = parser.parse_args()
     try:
         result = Bundler().bundle(args.source, keep_system_includes=args.keep_system_includes)

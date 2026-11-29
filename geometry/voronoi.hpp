@@ -1,5 +1,4 @@
 #pragma once
-#include "detail/macro_push.hpp"
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC push_options
 #pragma GCC optimize("no-fast-math")
@@ -315,4 +314,3 @@ inline std::optional<EmptyCircleResult> largest_empty_circle_in_polygon(const Vo
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC pop_options
 #endif
-#include "detail/macro_pop.hpp"

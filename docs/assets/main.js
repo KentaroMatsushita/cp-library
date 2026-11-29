@@ -103,34 +103,20 @@ document.querySelectorAll('[data-copy], [data-copy-text]').forEach(button => {
 
 document.querySelectorAll('[data-code-viewer]').forEach(viewer => {
   const element = viewer.querySelector('code');
-  const initialMode = viewer.dataset.initialMode || 'source';
-  const code = { [initialMode]: rawCode.get(element) };
-  const tabs = [...viewer.querySelectorAll('[data-code-mode]')];
+  const code = {
+    source: rawCode.get(element),
+    bundle: viewer.querySelector('[data-bundle-source]').content.textContent
+  };
+  const toggle = viewer.querySelector('[data-bundle-toggle]');
+  const copy = viewer.querySelector('[data-copy]');
   const download = viewer.querySelector('[data-download]');
-  const message = viewer.querySelector('[role="status"]');
-  let request = 0;
-  tabs.forEach(tab => {
-    tab.addEventListener('click', async () => {
-      const currentRequest = ++request;
-      const mode = tab.dataset.codeMode;
-      const bundled = mode === 'bundle';
-      const label = bundled ? 'Bundle' : 'Code';
-      message.textContent = code[mode] === undefined ? `${label} を読み込み中…` : '';
-      try {
-        if (code[mode] === undefined) {
-          const response = await fetch(viewer.dataset[mode]);
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          code[mode] = await response.text();
-        }
-        if (currentRequest !== request) return;
-        renderCode(element, code[mode]);
-        tabs.forEach(button => button.setAttribute('aria-pressed', String(button === tab)));
-        download.href = viewer.dataset[mode];
-        message.textContent = bundled
-          ? '標準ヘッダを読み込んだテンプレートの後ろに貼り付けてください。' : '';
-      } catch {
-        if (currentRequest === request) message.textContent = `読み込めませんでした。もう一度 ${label} を選んでください。`;
-      }
-    });
+  let mode = 'source';
+  toggle.addEventListener('click', () => {
+    mode = mode === 'source' ? 'bundle' : 'source';
+    renderCode(element, code[mode]);
+    toggle.textContent = mode === 'bundle' ? 'Unbundle' : 'Bundle';
+    toggle.setAttribute('aria-pressed', String(mode === 'bundle'));
+    download.href = viewer.dataset[mode];
+    copy.textContent = 'Copy';
   });
 });

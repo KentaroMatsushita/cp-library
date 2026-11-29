@@ -16,6 +16,8 @@ parser.add_argument('--output',default='_site')
 args=parser.parse_args()
 out=Path(args.output).resolve()
 out.mkdir(parents=True,exist_ok=True)
+old_manifest_path=out/'manifest.json'
+old_manifest=json.loads(old_manifest_path.read_text()) if old_manifest_path.is_file() else {}
 files=sources()
 bundler=Bundler()
 dependencies={path: bundler.direct_dependencies(path) for path in files}
@@ -39,6 +41,23 @@ asset_versions={name: hashlib.sha256((ROOT/'docs/assets'/name).read_bytes()).hex
                 for name in ('style.css','main.js')}
 def slug(path):
     return re.sub(r'[^A-Za-z0-9_-]', '_', path)+'-'+hashlib.sha256(path.encode()).hexdigest()[:8]+'.html'
+
+# Remove only artifacts named by the previous generated manifest. This leaves
+# unrelated files alone and keeps removed support headers out of publication.
+def remove_old_artifact(directory, relative):
+    boundary=(out/directory).resolve()
+    target=(boundary/relative).resolve()
+    if not target.is_relative_to(boundary):
+        raise ValueError('Invalid path in the previous documentation manifest')
+    if target.is_file(): target.unlink()
+
+old_sources=set(old_manifest.get('sources',[]))
+old_support=set(old_manifest.get('support_files',[]))
+for stale in (old_sources|old_support)-(set(files)|set(SUPPORT_FILES)):
+    remove_old_artifact('source',stale)
+for stale in old_sources-set(files):
+    remove_old_artifact('bundle',stale)
+    remove_old_artifact('library',slug(stale))
 def status(path):
     if path not in metadata: return '未レビュー', 'pending'
     tests=metadata[path]['tests']
@@ -80,9 +99,9 @@ for path in files:
     item=metadata.get(path,{})
     title=item.get('title',Path(path).stem)
     label,cls=status(path)
-    body=f'<p class="breadcrumb"><a href="../index.html">ライブラリ</a> / {e(path)}</p><article><h1>{e(title)}</h1><span class="badge {cls}">{e(label)}</span>'
+    body=f'<p class="breadcrumb"><a href="../index.html">ライブラリ</a> / {e(path.split("/")[0])}</p><article><h1>{e(path)}</h1><p class="source-title">{e(title)} <span class="badge {cls}">{e(label)}</span></p>'
     include=f'#include "{path}"'
-    body+=f'<div class="include-line"><code>{e(include)}</code><button type="button" data-copy-text="{e(include)}">Copy include</button><a href="#source-code">ソースコード ↓</a></div>'
+    body+=f'<ul class="source-meta"><li><a href="https://github.com/KentaroMatsushita/cp-library/blob/main/{quote(path)}">View this file on GitHub</a></li><li>Include: <code>{e(include)}</code></li></ul>'
     if item:
         body+=f'<p class="lead">{e(item["summary"])}</p><h2>計算量</h2><p>{e(item["complexity"])}</p><h2>前提条件・戻り値</h2><p>{e(item["contract"])}</p><h2>使い方</h2><pre><code>{e(item["usage"])}</code></pre>'
         if 'detail' in item:
@@ -109,15 +128,14 @@ for path in files:
         body+='<section><h2>Required by</h2><ul>'
         body+=''.join(f'<li><a href="{slug(dep)}">{e(dep)}</a></li>' for dep in required_by[path])
         body+='</ul></section>'
-    body+='</div><h2 id="source-code">ソースコード</h2>'
+    body+='</div><h2 id="source-code">Code</h2>'
     if result.unresolved:
         body+='<p class="notice">Bundle に展開できない依存: '+e(', '.join(result.unresolved))+'。必要なコードは別途用意してください。</p>'
-    if result.required_includes:
-        body+='<details class="required-includes"><summary>事前に読み込むヘッダ</summary><p>条件付きの include も一覧に含みます。使用環境に合うヘッダを読み込んでください。</p><pre><code>'+e('\n'.join(result.required_includes))+'</code></pre></details>'
-    body+=f'''<div data-code-viewer data-initial-mode="bundle" data-source="../source/{quote(path)}" data-bundle="../bundle/{quote(path)}">
-<div class="code-toolbar"><div class="code-tabs" role="group" aria-label="コードの種類"><button type="button" data-code-mode="source" aria-pressed="false">Code</button><button type="button" data-code-mode="bundle" aria-pressed="true">Bundle</button></div>
-<button type="button" data-copy="source">Copy</button><a href="../bundle/{quote(path)}" data-download download>Download</a><a href="https://github.com/KentaroMatsushita/cp-library/blob/main/{quote(path)}">GitHub ↗</a></div>
-<p role="status" aria-live="polite">標準ヘッダを読み込んだテンプレートの後ろに貼り付けてください。</p><pre><code id="source">{e(result.code)}</code></pre></div></article>'''
+    body+=f'''<div data-code-viewer data-initial-mode="source" data-source="../source/{quote(path)}" data-bundle="../bundle/{quote(path)}">
+<p class="code-download"><a href="../source/{quote(path)}" data-download download>Download</a></p>
+<div class="code-box"><div class="code-actions"><button type="button" class="code-copy-btn" data-copy="source">Copy</button><button type="button" class="code-bundle-btn" data-bundle-toggle aria-pressed="false" aria-controls="source">Bundle</button></div>
+<pre><code id="source">{e(source)}</code></pre></div><p class="code-status" role="status" aria-live="polite"></p>
+<template data-bundle-source>{e(result.code)}</template></div></article>'''
     (out/'library'/slug(path)).write_text(layout(title,body,'../'),encoding='utf-8')
     target=out/'source'/path
     target.parent.mkdir(parents=True,exist_ok=True)

@@ -8,28 +8,7 @@
 #include <stdexcept>
 #include <vector>
 
-#define INT(value) int value
-#define IN(...) caller_input(__VA_ARGS__)
-#define OUT(...) caller_output(__VA_ARGS__)
-#define ON 8193
-#define min(first, second) ((first) < (second) ? (first) : (second))
-#define max(first, second) ((first) > (second) ? (first) : (second))
-#define all(value) (value).begin(), (value).end()
-#define rep(index, count) for (int index = 0; index < (count); ++index)
 #include "geometry/minimum_enclosing_circle.hpp"
-static_assert(min(4, 6) == 4 && max(4, 6) == 6 && ON == 8193);
-#ifndef INT
-#error INT must be preserved
-#endif
-#ifndef IN
-#error IN must be preserved
-#endif
-#ifndef OUT
-#error OUT must be preserved
-#endif
-#undef min
-#undef max
-#undef ON
 
 using cp_geometry::Circle;
 using cp_geometry::Point;

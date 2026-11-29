@@ -6,28 +6,7 @@
 #include <stdexcept>
 #include <vector>
 
-#define INT(value) int value
-#define IN(...) input_macro_must_be_preserved(__VA_ARGS__)
-#define OUT(...) output_macro_must_be_preserved(__VA_ARGS__)
-#define ON 123456
-#define min(first, second) ((first) < (second) ? (first) : (second))
-#define max(first, second) ((first) > (second) ? (first) : (second))
-#define all(value) (value).begin(), (value).end()
-#define rep(index, count) for (int index = 0; index < (count); ++index)
 #include "geometry/circle.hpp"
-static_assert(min(7, 8) == 7 && max(7, 8) == 8 && ON == 123456);
-#ifndef INT
-#error INT must be preserved
-#endif
-#ifndef IN
-#error IN must be preserved
-#endif
-#ifndef OUT
-#error OUT must be preserved
-#endif
-#undef min
-#undef max
-#undef ON
 
 using namespace cp_geometry;
 

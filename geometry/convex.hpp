@@ -1,5 +1,4 @@
 #pragma once
-#include "detail/macro_push.hpp"
 #include "base.hpp"
 #include <algorithm>
 #include <utility>
@@ -148,4 +147,3 @@ inline std::vector<Point> convex_cut(const std::vector<Point>& p,const Line& l) 
 }
 
 } // namespace cp_geometry
-#include "detail/macro_pop.hpp"

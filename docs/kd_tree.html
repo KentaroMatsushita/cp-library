@@ -39,7 +39,7 @@ cp_spatial::KDTree2D tree(sites);
 cp_geometry::Point query{1,3};
 auto answer = tree.nearest({query.x, query.y});
 </code></pre>
-<p>グローバルな型・関数・マクロを追加しません。呼び出し側の <code>INT</code>、<code>min</code>、<code>max</code> マクロを保持します。</p>
+<p>型・関数は <code>cp_spatial</code> にまとめ、マクロは追加しません。<code>cs::KDTree2D</code> のように名前空間で修飾して使えます。実際の <code>my_template.hpp</code> と両方の読み込み順序で併用テストしています。マクロの退避・復元は行わないため、ライブラリ内の識別子と同じ名前のマクロは別名にしてください。</p>
 <h2>構築と計算量</h2>
 <p>x と y を交互に選び、中央値で点数を二分します。各ノードには部分木を囲む矩形と点数、最小の入力 ID を保存します。最近点探索では矩形までの距離を下界として、改善できる部分木を先に調べます。同距離の候補が多数ある場合も、最小 ID を使って不要な部分木を省きます。</p>
 <table><thead><tr><th>処理</th><th>計算量</th></tr></thead><tbody>
@@ -60,4 +60,4 @@ auto answer = tree.nearest({query.x, query.y});
 <li><a href="https://doc.cgal.org/latest/Spatial_searching/index.html">CGAL — Spatial Searching</a>：近傍検索と矩形による枝刈りの資料です。コードは本ライブラリ用に実装しています。</li>
 </ul>
 <h2>検証</h2>
-<p>最近点・k 近傍・矩形列挙・個数・円内列挙を、400 個のランダムな点集合に各60問ずつ全点探索と比較します。同距離・重複・自己 ID の除外、空集合、境界一致、テンプレート由来のマクロとの併用、例外を確認します。10 万点の同一座標・単調列・同じ x 座標の列も含みます。</p>
+<p>最近点・k 近傍・矩形列挙・個数・円内列挙を、400 個のランダムな点集合に各60問ずつ全点探索と比較します。同距離・重複・自己 ID の除外、空集合、境界一致、例外を確認します。10 万点の同一座標・単調列・同じ x 座標の列も含みます。<code>geometry_compat.test.cpp</code> と <code>geometry_compat_reverse.test.cpp</code> では、幾何ヘッダ・KD-tree・実際の <code>my_template.hpp</code> を両方の順序で読み込み、入力マクロと KD-tree の問い合わせを併用します。</p>

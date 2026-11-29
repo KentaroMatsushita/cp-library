@@ -97,8 +97,6 @@
     "geometry/convex.hpp",
     "geometry/delaunay.hpp",
     "geometry/detail/directed_line_arrangement.hpp",
-    "geometry/detail/macro_pop.hpp",
-    "geometry/detail/macro_push.hpp",
     "geometry/directed_line_enumeration.hpp",
     "geometry/geometry.hpp",
     "geometry/halfplane.hpp",

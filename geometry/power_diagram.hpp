@@ -1,5 +1,4 @@
 #pragma once
-#include "detail/macro_push.hpp"
 #include <cmath>
 #include <cstddef>
 #include <stdexcept>
@@ -175,4 +174,3 @@ inline Real circle_territory_area(const std::vector<Circle>& circles, std::size_
 }
 
 } // namespace cp_geometry
-#include "detail/macro_pop.hpp"

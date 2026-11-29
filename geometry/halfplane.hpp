@@ -1,5 +1,4 @@
 #pragma once
-#include "detail/macro_push.hpp"
 #include "convex.hpp"
 #include <deque>
 #include <limits>
@@ -167,4 +166,3 @@ inline std::vector<Point> half_plane_intersection(const std::vector<HalfPlane>& 
 }
 
 } // namespace cp_geometry
-#include "detail/macro_pop.hpp"

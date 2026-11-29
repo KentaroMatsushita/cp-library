@@ -1,5 +1,4 @@
 #pragma once
-#include "detail/macro_push.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -92,4 +91,3 @@ inline Point rotate(Point p,Real radians) {
 inline Real polygon_area(const std::vector<Point>& polygon) { return std::abs(area2(polygon))/2; }
 
 } // namespace cp_geometry
-#include "detail/macro_pop.hpp"

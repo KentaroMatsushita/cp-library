@@ -1,5 +1,4 @@
 #pragma once
-#include "detail/macro_push.hpp"
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC push_options
 #pragma GCC optimize("no-fast-math")
@@ -271,4 +270,3 @@ inline void for_each_directed_line_by_left_count(const std::vector<PointType>& p
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC pop_options
 #endif
-#include "detail/macro_pop.hpp"

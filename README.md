@@ -58,7 +58,7 @@ auto cell=cg::power_cell(weighted,0,{-5,-5},{5,5}); // 重み付き1セル O(N l
 
 ## 検証・サイト生成
 
-各ソースページは Bundle を最初に表示し、表示中のコードを Copy / Download できます。Bundle は公開対象の依存ヘッダを展開し、標準ヘッダを含む全 include を取り除きます。標準ヘッダを読み込んだテンプレートの後ろへ貼り付けてください。必要なヘッダはページの折り畳み表示で確認できます。元のファイルは Code に切り替えて表示します。行番号・色分け表示、include 文のコピー、Depends on / Required by も利用できます。
+各ソースページは Code を最初に表示し、右上の Copy で元ファイルをそのままコピーできます。Bundle で依存ファイルを展開したコードへ切り替え、まとめて Copy できます。Unbundle で元へ戻ります。標準ヘッダの include は残し、pragma once による重複を省きます。独自の長いガードやマクロ退避処理は追加しません。行番号・色分け表示、Depends on / Required by、表示中のコードの Download も利用できます。
 
 追加の自己完結した C++17 ヘッダ:
 
@@ -78,7 +78,7 @@ python3 tools/check_docs.py
 python3 -m http.server 8000 --directory _site
 ```
 
-ローカルで依存をまとめる場合は `python3 tools/bundle.py geometry/geometry.hpp -o bundled.cpp`。`--keep-system-includes` を付けると標準ヘッダの include も含めて出力します。既存スニペットが呼出し側に要求する型やマクロは呼出し側で用意してください。
+ローカルで依存をまとめる場合は `python3 tools/bundle.py geometry/geometry.hpp -o bundled.cpp`。標準ヘッダを別途用意して include を省きたい場合だけ `--no-system-includes` を付けます。各 Bundle は単独で使い、幾何全体は umbrella の `geometry/geometry.hpp` を Bundle してください。既存スニペットの型やマクロは各ページの前提条件に従って用意します。
 
 テストは素朴解とのランダム比較、境界ケースの回帰、AddressSanitizer/UndefinedBehaviorSanitizer を使います。全 API の網羅検証ではなく、各ページに対象のテストを表示します。説明があることとテスト成功は別の状態です。未実装・未完成の既存ファイルも、その状態を明記して残しています。
 
