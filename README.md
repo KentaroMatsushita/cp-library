@@ -32,7 +32,32 @@ int main() {
 
 半平面交差は `std::vector<cg::HalfPlane>{{a,b,c}, ...}` を受け取ります。矩形内版 O(N log N)、一般版は期待 O(N log N)・最悪 O(N²) で、空・非有界・有界多角形・有界退化を区別します。退化領域では実行可能点だけを返します。
 
-判定定数の旧 `IN/ON/OUT` は入力関数と競合するため廃止し、`Location::inside/boundary/outside` に変更しました。普段の `my_template.hpp` と両方の include 順でテストしています。座標は long double、絶対誤差 1e-12。精度・退化・前提条件は各説明ページを参照してください。
+判定定数の旧 `IN/ON/OUT` は入力関数と競合するため廃止し、`Location::inside/boundary/outside` に変更しました。普段の `my_template.hpp` と両方の include 順でテストしています。従来名の座標は long double、絶対誤差 1e-12。精度・退化・前提条件は各説明ページを参照してください。
+
+## 有理数・binary128
+
+幾何全体は `PointT<T>`、`LineT<T>`、`ConvexPolygonT<T>`、`CircleT<T>`、`VoronoiDiagramT<T>` 等で座標型を選べます。KD-tree は `cp_spatial::KDTree2DT<T>`。従来の名前は long double 版の別名です。
+
+```cpp
+#include "geometry/rational.hpp"
+#include "geometry/geometry.hpp"
+namespace cg=cp_geometry;
+using Q=cg::Rational;
+std::vector<cg::PointT<Q>> p{{0,0},{Q(1,3),0},{0,Q(1,7)}};
+Q area=cg::polygon_area(cg::convex_hull(p)); // 1/42
+auto disk=cg::minimum_enclosing_circle_squared(p); // center, radius_squared は Q
+
+std::vector<cg::IntegerHalfPlane> h{{1,0,0},{-1,0,0}};
+auto state=cg::half_plane_feasible_integer(h); // DEGENERATE: 直線x=0
+// HalfPlaneFeasibility::EMPTY / DEGENERATE / POSITIVE_AREA
+
+using F=__float128;
+cg::PointT<F> a{strtoflt128("1.000000000000000000000000000001",nullptr),0};
+```
+
+有理数は Boost.Multiprecision の任意精度整数を使い、EPSや浮動小数点化をせず計算します。交点・多角形面積・距離の二乗・Delaunay/Voronoi/Power・半平面・有向点対列挙等は厳密です。平方根やπが必要な円の共通面積・最大内接円等は有理数入力から long double の近似値を返します。最小包含円は中心と半径の二乗なら厳密に返せます。O記号は算術・比較回数で、整数のビット長のコストが加わります。
+
+`__float128` は計算と戻り値を binary128 のまま保ちます。GCC と libquadmath を使い、`g++ -std=c++17 -O2 main.cpp -lquadmath` でコンパイルします。通常の許容幅は1e-30。有理数には Boost 開発ヘッダが必要です（Ubuntu: `sudo apt install libboost-dev`）。テンプレートの衝突マクロは `test` → `CP_BIT_TEST`、`vv` → `CP_DECLARE_VEC2` へ変更しました。
 
 ## Voronoi / Delaunay
 

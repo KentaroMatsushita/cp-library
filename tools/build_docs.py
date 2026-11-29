@@ -102,6 +102,8 @@ for path in files:
     body=f'<p class="breadcrumb"><a href="../index.html">ライブラリ</a> / {e(path.split("/")[0])}</p><article><h1>{e(path)}</h1><p class="source-title">{e(title)} <span class="badge {cls}">{e(label)}</span></p>'
     include=f'#include "{path}"'
     body+=f'<ul class="source-meta"><li><a href="https://github.com/KentaroMatsushita/cp-library/blob/main/{quote(path)}">View this file on GitHub</a></li><li>Include: <code>{e(include)}</code></li></ul>'
+    if path.startswith('geometry/') or path=='data_structure/kd_tree.hpp':
+        body+='<p>座標型を選べます：<a href="../guide.html#geometry-scalars">有理数・long double・__float128 の使い方</a>。</p>'
     if item:
         body+=f'<p class="lead">{e(item["summary"])}</p><h2>計算量</h2><p>{e(item["complexity"])}</p><h2>前提条件・戻り値</h2><p>{e(item["contract"])}</p><h2>使い方</h2><pre><code>{e(item["usage"])}</code></pre>'
         if 'detail' in item:
@@ -151,7 +153,7 @@ for path in SUPPORT_FILES:
 for test in sorted((ROOT/'verify').glob('*.test.cpp')):
     body=f'<article><h1>{e(test.name)}</h1><p>公開テストの実装。固定シードで再現可能な検証を行います。</p><pre><code>{e(test.read_text())}</code></pre></article>'
     (out/'tests'/(test.name+'.html')).write_text(layout(test.name,body,'../'),encoding='utf-8')
-guide=(ROOT/'docs/guide.html').read_text()
+guide=(ROOT/'docs/guide.html').read_text()+(ROOT/'docs/scalar_types.html').read_text()
 report_text=f'現在のソースに一致するテスト成功結果があります。実行時刻: {report.get("completed_at","")}' if current else '現在のソースに一致するテスト結果がありません。テストを実行すると表示が更新されます。'
 (out/'guide.html').write_text(layout('使い方・検証',f'<article><h1>使い方・検証</h1><p class="notice">{e(report_text)}</p>{guide}</article>'),encoding='utf-8')
 shutil.copytree(ROOT/'docs/assets',out/'assets',dirs_exist_ok=True)

@@ -6,12 +6,14 @@
 
 namespace cp_geometry {
 // Exact lexicographic ordering is intentional: epsilon ordering is not transitive.
-inline std::vector<Point> convex_hull(std::vector<Point> p) {
-    std::sort(p.begin(),p.end(),[](Point a,Point b){return a.x!=b.x?a.x<b.x:a.y<b.y;});
-    p.erase(std::unique(p.begin(),p.end(),[](Point a,Point b){return a.x==b.x&&a.y==b.y;}),p.end());
+template<class T=Real>
+std::vector<PointT<T>> convex_hull(std::vector<PointT<T>> p) {
+    using Point=PointT<T>;
+    std::sort(p.begin(),p.end(),[](const Point& a,const Point& b){return a.x!=b.x?a.x<b.x:a.y<b.y;});
+    p.erase(std::unique(p.begin(),p.end(),[](const Point& a,const Point& b){return a.x==b.x&&a.y==b.y;}),p.end());
     if(p.size()<3) return p;
     std::vector<Point> h;
-    for(Point q:p) {
+    for(const Point& q:p) {
         while(h.size()>1 && sign(cross(h.back()-h[h.size()-2],q-h.back()))<=0) h.pop_back();
         h.push_back(q);
     }
@@ -22,13 +24,18 @@ inline std::vector<Point> convex_hull(std::vector<Point> p) {
     }
     h.pop_back(); return h;
 }
-inline int angle_half(Point p) { return p.y<0 || (p.y==0&&p.x<0); }
-inline bool angle_less(Point a,Point b) {
+template<class T=Real>
+int angle_half(const PointT<T>& p) { return p.y<0 || (p.y==0&&p.x<0); }
+template<class T=Real>
+bool angle_less(const PointT<T>& a,const PointT<T>& b) {
     if(angle_half(a)!=angle_half(b)) return angle_half(a)<angle_half(b);
     return cross(a,b)>0;
 }
 
-class ConvexPolygon {
+template<class T=Real>
+class ConvexPolygonT {
+    using Point=PointT<T>;
+    using Line=LineT<T>;
     std::vector<Point> p_;
     std::vector<std::pair<Point,int>> edges_;
     void index_edges() {
@@ -42,12 +49,12 @@ class ConvexPolygon {
     }
 public:
     // Arbitrary point cloud: strict CCW hull and index, O(N log N).
-    explicit ConvexPolygon(std::vector<Point> points):p_(convex_hull(std::move(points))) { index_edges(); }
+    explicit ConvexPolygonT(std::vector<Point> points):p_(convex_hull(std::move(points))) { index_edges(); }
     // O(N) construction from an already strict convex hull, CW or CCW.
     // No repeated closing vertex or intermediate collinear vertices are allowed.
     // The caller must supply a simple convex polygon, not a general point cloud.
-    static ConvexPolygon from_convex_hull(std::vector<Point> hull) {
-        ConvexPolygon result({});
+    static ConvexPolygonT from_convex_hull(std::vector<Point> hull) {
+        ConvexPolygonT result({});
         if(hull.size()>2) {
             if(area2(hull)<0) std::reverse(hull.begin(),hull.end());
             for(std::size_t i=0;i<hull.size();++i)
@@ -60,7 +67,7 @@ public:
         return result;
     }
     const std::vector<Point>& vertices() const { return p_; }
-    Location contains(Point q) const {
+    Location contains(const Point& q) const {
         int n=int(p_.size());
         if(n==0) return Location::outside;
         if(n==1) return near(p_[0],q)?Location::boundary:Location::outside;
@@ -76,7 +83,7 @@ public:
         return s<0?Location::outside:s==0?Location::boundary:Location::inside;
     }
     // Index maximizing dot(direction,vertex). O(log N), ties arbitrary.
-    int support(Point direction) const {
+    int support(const Point& direction) const {
         if(p_.empty()) throw std::invalid_argument("empty polygon");
         if(p_.size()<3 || norm2(direction)==0) {
             int k=0; for(int i=1;i<int(p_.size());++i) if(dot(direction,p_[i])>dot(direction,p_[k])) k=i;
@@ -84,22 +91,23 @@ public:
         }
         Point target=perpendicular(direction);
         auto it=std::lower_bound(edges_.begin(),edges_.end(),target,
-            [](const auto& e,Point t){return angle_less(e.first,t);});
+            [](const auto& e,const Point& t){return angle_less(e.first,t);});
         return (it==edges_.end()?edges_.front():*it).second;
     }
     // Boundary intersection: zero, one, or two points, ordered along the line.
     // A coinciding polygon edge returns its two endpoints. O(log N).
     std::vector<Point> line_intersections(const Line& line) const {
+        static_assert(!std::numeric_limits<T>::is_integer,"intersections require rational or floating-point coordinates");
         std::vector<Point> out;
         int n=int(p_.size()); if(n==0) return out;
         Point v=line.direction();
         auto f=[&](int i){return cross(v,p_[i]-line.a);};
-        auto add=[&](Point q){for(Point r:out) if(near(q,r)) return; out.push_back(q);};
+        auto add=[&](const Point& q){for(const Point& r:out) if(near(q,r)) return; out.push_back(q);};
         if(n<3) {
-            for(Point q:p_) if(sign(cross(v,q-line.a))==0) add(q);
+            for(const Point& q:p_) if(sign(cross(v,q-line.a))==0) add(q);
             if(n==2 && sign(f(0))*sign(f(1))<0) add(p_[0]+(p_[1]-p_[0])*(f(0)/(f(0)-f(1))));
         } else {
-            int hi=support(perpendicular(v)),lo=support(perpendicular(v)*-1);
+            int hi=support(perpendicular(v)),lo=support(perpendicular(v)*T(-1));
             if(sign(f(lo))>0||sign(f(hi))<0) return out;
             for(int step:{-1,1}) {
                 auto index=[&](int k){return (lo+step*k+n)%n;};
@@ -117,29 +125,34 @@ public:
                 for(int j:{(k+1)%n,(k+n-1)%n}) if(sign(f(j))==0) add(p_[j]);
             }
         }
-        std::sort(out.begin(),out.end(),[&](Point a,Point b){return dot(v,a)<dot(v,b);});
+        std::sort(out.begin(),out.end(),[&](const Point& a,const Point& b){return dot(v,a)<dot(v,b);});
         return out;
     }
 };
+using ConvexPolygon=ConvexPolygonT<Real>;
 
 // Rotating calipers on a strict CCW convex hull. O(N).
-inline Real convex_diameter2(const std::vector<Point>& p) {
+template<class T=Real>
+T convex_diameter2(const std::vector<PointT<T>>& p) {
     int n=int(p.size()); if(n<2) return 0;
     if(n==2) return norm2(p[0]-p[1]);
-    Real ans=0; int j=1;
+    T ans=0; int j=1;
     for(int i=0;i<n;++i) {
-        Point e=p[(i+1)%n]-p[i];
-        while(cross(e,p[(j+1)%n]-p[i])>cross(e,p[j]-p[i])+eps) j=(j+1)%n;
+        PointT<T> e=p[(i+1)%n]-p[i];
+        while(cross(e,p[(j+1)%n]-p[i])>cross(e,p[j]-p[i])+tolerance<T>()) j=(j+1)%n;
         ans=std::max({ans,norm2(p[i]-p[j]),norm2(p[(i+1)%n]-p[j])});
     }
     return ans;
 }
 // Clip a convex polygon by the closed left half-plane of a directed line. O(N).
-inline std::vector<Point> convex_cut(const std::vector<Point>& p,const Line& l) {
-    std::vector<Point> q;
+template<class T=Real>
+std::vector<PointT<T>> convex_cut(const std::vector<PointT<T>>& p,const LineT<T>& l) {
+    static_assert(!std::numeric_limits<T>::is_integer,"convex_cut requires rational or floating-point coordinates");
+    std::vector<PointT<T>> q;
     for(std::size_t i=0;i<p.size();++i) {
-        Point a=p[i],b=p[(i+1)%p.size()];
-        Real x=cross(l.direction(),a-l.a),y=cross(l.direction(),b-l.a);
+        const PointT<T>& a=p[i];
+        const PointT<T>& b=p[(i+1)%p.size()];
+        T x=cross(l.direction(),a-l.a),y=cross(l.direction(),b-l.a);
         if(sign(x)>=0) q.push_back(a);
         if(sign(x)*sign(y)<0) q.push_back(a+(b-a)*(x/(x-y)));
     }

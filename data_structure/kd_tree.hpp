@@ -1,8 +1,8 @@
 #pragma once
+#include "../geometry/scalar.hpp"
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <numeric>
@@ -14,22 +14,29 @@
 
 namespace cp_spatial {
 
-struct KDPoint2D {
-    long double x = 0;
-    long double y = 0;
+template<class T=long double>
+struct KDPoint2DT {
+    T x = 0;
+    T y = 0;
 };
+using KDPoint2D=KDPoint2DT<long double>;
 
-struct KDNeighbor2D {
+template<class T=long double>
+struct KDNeighbor2DT {
     std::size_t id;
-    long double squared_distance;
+    T squared_distance;
 };
+using KDNeighbor2D=KDNeighbor2DT<long double>;
 
 // Static, balanced two-dimensional KD-tree. IDs are original input indices.
 // Build uses alternating x/y median splits, including for duplicate points.
-// Nearest queries are exact for the computed long-double squared distances;
-// they have no guaranteed sublinear worst-case bound.
-class KDTree2D {
-    using Real = long double;
+// Distances are retained in T: rational types use only exact arithmetic.
+// Nearest queries have no guaranteed sublinear worst-case bound.
+template<class T=long double>
+class KDTree2DT {
+    using Real = T;
+    using KDPoint2D = KDPoint2DT<T>;
+    using KDNeighbor2D = KDNeighbor2DT<T>;
     static constexpr std::size_t no_node = std::numeric_limits<std::size_t>::max();
 
     struct Node {
@@ -53,7 +60,7 @@ class KDTree2D {
 
     struct Bound {
         std::size_t node = no_node;
-        Real squared_distance = std::numeric_limits<Real>::infinity();
+        Real squared_distance = 0; // Ignored when node == no_node.
     };
 
     using NeighborHeap = std::priority_queue<KDNeighbor2D, std::vector<KDNeighbor2D>, NeighborLess>;
@@ -61,20 +68,20 @@ class KDTree2D {
     std::vector<Node> nodes_;
     std::size_t root_ = no_node;
 
-    static void validate_point(KDPoint2D point) {
-        if (!std::isfinite(point.x) || !std::isfinite(point.y)) {
+    static void validate_point(const KDPoint2D& point) {
+        if (!cp_geometry::is_finite(point.x) || !cp_geometry::is_finite(point.y)) {
             throw std::invalid_argument("KD-tree coordinates must be finite");
         }
     }
 
-    void validate_query(KDPoint2D query, std::optional<std::size_t> excluded_id) const {
+    void validate_query(const KDPoint2D& query, std::optional<std::size_t> excluded_id) const {
         validate_point(query);
         if (excluded_id && *excluded_id >= points_.size()) {
             throw std::out_of_range("KD-tree excluded ID is out of range");
         }
     }
 
-    static void validate_box(KDPoint2D lower, KDPoint2D upper) {
+    static void validate_box(const KDPoint2D& lower, const KDPoint2D& upper) {
         validate_point(lower);
         validate_point(upper);
         if (lower.x > upper.x || lower.y > upper.y) {
@@ -82,24 +89,24 @@ class KDTree2D {
         }
     }
 
-    static Real squared_distance(KDPoint2D first, KDPoint2D second) {
+    static Real squared_distance(const KDPoint2D& first, const KDPoint2D& second) {
         const Real dx = first.x - second.x;
         const Real dy = first.y - second.y;
-        return std::fma(dx, dx, dy * dy);
+        return cp_geometry::scalar_fma(dx, dx, Real(dy * dy));
     }
 
     static void validate_result(const KDNeighbor2D& result) {
-        if (!std::isfinite(result.squared_distance)) {
+        if (!cp_geometry::is_finite(result.squared_distance)) {
             throw std::overflow_error("KD-tree result squared distance is out of range");
         }
     }
 
-    template <typename Point>
-    static std::vector<KDPoint2D> convert_points(const std::vector<Point>& points) {
+    template <typename PointType>
+    static std::vector<KDPoint2D> convert_points(const std::vector<PointType>& points) {
         std::vector<KDPoint2D> converted;
         converted.reserve(points.size());
         for (const auto& point : points) {
-            converted.push_back({static_cast<Real>(point.x), static_cast<Real>(point.y)});
+            converted.push_back({cp_geometry::scalar_cast<Real>(point.x), cp_geometry::scalar_cast<Real>(point.y)});
         }
         return converted;
     }
@@ -112,8 +119,8 @@ class KDTree2D {
         const std::size_t middle = first + (last - first) / 2;
         std::nth_element(order.begin() + first, order.begin() + middle, order.begin() + last,
             [&](std::size_t left, std::size_t right) {
-                const Real a = y_axis ? points_[left].y : points_[left].x;
-                const Real b = y_axis ? points_[right].y : points_[right].x;
+                const Real& a = y_axis ? points_[left].y : points_[left].x;
+                const Real& b = y_axis ? points_[right].y : points_[right].x;
                 return a != b ? a < b : left < right;
             });
         const std::size_t index = nodes_.size();
@@ -138,7 +145,7 @@ class KDTree2D {
         return index;
     }
 
-    Real box_distance(std::size_t index, KDPoint2D query) const {
+    Real box_distance(std::size_t index, const KDPoint2D& query) const {
         const Node& node = nodes_[index];
         Real dx = 0;
         Real dy = 0;
@@ -152,7 +159,7 @@ class KDTree2D {
         } else if (query.y > node.upper.y) {
             dy = query.y - node.upper.y;
         }
-        return std::fma(dx, dx, dy * dy);
+        return cp_geometry::scalar_fma(dx, dx, Real(dy * dy));
     }
 
     bool bound_less(const Bound& first, const Bound& second) const {
@@ -165,7 +172,7 @@ class KDTree2D {
         return nodes_[first.node].minimum_id < nodes_[second.node].minimum_id;
     }
 
-    std::array<Bound, 2> ordered_children(const Node& node, KDPoint2D query) const {
+    std::array<Bound, 2> ordered_children(const Node& node, const KDPoint2D& query) const {
         std::array<Bound, 2> result{};
         if (node.left != no_node) {
             result[0] = {node.left, box_distance(node.left, query)};
@@ -186,7 +193,7 @@ class KDTree2D {
         return nodes_[bound.node].minimum_id < worst.id;
     }
 
-    void nearest_search(const Bound& bound, KDPoint2D query,
+    void nearest_search(const Bound& bound, const KDPoint2D& query,
                         std::optional<std::size_t> excluded_id,
                         std::optional<KDNeighbor2D>& best) const {
         if (bound.node == no_node || (best && !can_improve(bound, *best))) {
@@ -204,7 +211,7 @@ class KDTree2D {
         }
     }
 
-    void k_nearest_search(const Bound& bound, KDPoint2D query, std::size_t limit,
+    void k_nearest_search(const Bound& bound, const KDPoint2D& query, std::size_t limit,
                           std::optional<std::size_t> excluded_id, NeighborHeap& heap) const {
         if (bound.node == no_node ||
             (heap.size() == limit && !can_improve(bound, heap.top()))) {
@@ -225,17 +232,17 @@ class KDTree2D {
         }
     }
 
-    static bool point_in_box(KDPoint2D point, KDPoint2D lower, KDPoint2D upper) {
+    static bool point_in_box(const KDPoint2D& point, const KDPoint2D& lower, const KDPoint2D& upper) {
         return lower.x <= point.x && point.x <= upper.x &&
                lower.y <= point.y && point.y <= upper.y;
     }
 
-    static bool disjoint(const Node& node, KDPoint2D lower, KDPoint2D upper) {
+    static bool disjoint(const Node& node, const KDPoint2D& lower, const KDPoint2D& upper) {
         return node.upper.x < lower.x || upper.x < node.lower.x ||
                node.upper.y < lower.y || upper.y < node.lower.y;
     }
 
-    static bool contained(const Node& node, KDPoint2D lower, KDPoint2D upper) {
+    static bool contained(const Node& node, const KDPoint2D& lower, const KDPoint2D& upper) {
         return point_in_box(node.lower, lower, upper) && point_in_box(node.upper, lower, upper);
     }
 
@@ -249,7 +256,7 @@ class KDTree2D {
         collect(node.right, result);
     }
 
-    void range_search(std::size_t index, KDPoint2D lower, KDPoint2D upper,
+    void range_search(std::size_t index, const KDPoint2D& lower, const KDPoint2D& upper,
                       std::vector<std::size_t>& result) const {
         if (index == no_node || disjoint(nodes_[index], lower, upper)) {
             return;
@@ -266,7 +273,7 @@ class KDTree2D {
         range_search(node.right, lower, upper, result);
     }
 
-    std::size_t range_count_search(std::size_t index, KDPoint2D lower, KDPoint2D upper) const {
+    std::size_t range_count_search(std::size_t index, const KDPoint2D& lower, const KDPoint2D& upper) const {
         if (index == no_node || disjoint(nodes_[index], lower, upper)) {
             return 0;
         }
@@ -279,7 +286,7 @@ class KDTree2D {
                range_count_search(node.right, lower, upper);
     }
 
-    void radius_search_impl(std::size_t index, KDPoint2D query, Real squared_radius,
+    void radius_search_impl(std::size_t index, const KDPoint2D& query, const Real& squared_radius,
                             std::optional<std::size_t> excluded_id,
                             std::vector<KDNeighbor2D>& result) const {
         if (index == no_node || box_distance(index, query) > squared_radius) {
@@ -296,19 +303,27 @@ class KDTree2D {
         radius_search_impl(node.right, query, squared_radius, excluded_id, result);
     }
 
-public:
-    KDTree2D() = default;
-    KDTree2D(const KDTree2D&) = default;
-    KDTree2D& operator=(const KDTree2D&) = default;
+    std::vector<KDNeighbor2D> radius_results(const KDPoint2D& query, const Real& squared_radius,
+                                           std::optional<std::size_t> excluded_id) const {
+        std::vector<KDNeighbor2D> result;
+        radius_search_impl(root_, query, squared_radius, excluded_id, result);
+        std::sort(result.begin(), result.end(), NeighborLess{});
+        return result;
+    }
 
-    KDTree2D(KDTree2D&& other) noexcept
+public:
+    KDTree2DT() = default;
+    KDTree2DT(const KDTree2DT&) = default;
+    KDTree2DT& operator=(const KDTree2DT&) = default;
+
+    KDTree2DT(KDTree2DT&& other) noexcept
         : points_(std::move(other.points_)), nodes_(std::move(other.nodes_)),
           root_(std::exchange(other.root_, no_node)) {
         other.points_.clear();
         other.nodes_.clear();
     }
 
-    KDTree2D& operator=(KDTree2D&& other) noexcept {
+    KDTree2DT& operator=(KDTree2DT&& other) noexcept {
         if (this != &other) {
             points_ = std::move(other.points_);
             nodes_ = std::move(other.nodes_);
@@ -319,8 +334,8 @@ public:
         return *this;
     }
 
-    explicit KDTree2D(std::vector<KDPoint2D> points) : points_(std::move(points)) {
-        for (const KDPoint2D point : points_) {
+    explicit KDTree2DT(std::vector<KDPoint2D> points) : points_(std::move(points)) {
+        for (const KDPoint2D& point : points_) {
             validate_point(point);
         }
         nodes_.reserve(points_.size());
@@ -330,15 +345,15 @@ public:
     }
 
     // Adapter for types with public .x and .y members, including geometry::Point.
-    template <typename Point>
-    explicit KDTree2D(const std::vector<Point>& points) : KDTree2D(convert_points(points)) {}
+    template <typename PointType>
+    explicit KDTree2DT(const std::vector<PointType>& points) : KDTree2DT(convert_points(points)) {}
 
     std::size_t size() const { return points_.size(); }
     bool empty() const { return points_.empty(); }
     const std::vector<KDPoint2D>& points() const { return points_; }
 
     // Exact-distance ties choose the smallest original ID. Empty => nullopt.
-    std::optional<KDNeighbor2D> nearest(KDPoint2D query,
+    std::optional<KDNeighbor2D> nearest(const KDPoint2D& query,
                                        std::optional<std::size_t> excluded_id = std::nullopt) const {
         validate_query(query, excluded_id);
         std::optional<KDNeighbor2D> best;
@@ -352,7 +367,7 @@ public:
     }
 
     // Sorted by squared distance, then original ID. k may exceed the site count.
-    std::vector<KDNeighbor2D> k_nearest(KDPoint2D query, std::size_t k,
+    std::vector<KDNeighbor2D> k_nearest(const KDPoint2D& query, std::size_t k,
                                        std::optional<std::size_t> excluded_id = std::nullopt) const {
         validate_query(query, excluded_id);
         const std::size_t available = points_.size() - std::size_t(excluded_id.has_value());
@@ -373,34 +388,42 @@ public:
 
     // CLOSED rectangle. Reporting order is tree traversal order, not ID order.
     // Equal lower/upper coordinates are allowed, including a single point.
-    std::vector<std::size_t> range_report(KDPoint2D lower, KDPoint2D upper) const {
+    std::vector<std::size_t> range_report(const KDPoint2D& lower, const KDPoint2D& upper) const {
         validate_box(lower, upper);
         std::vector<std::size_t> result;
         range_search(root_, lower, upper, result);
         return result;
     }
 
-    std::size_t range_count(KDPoint2D lower, KDPoint2D upper) const {
+    std::size_t range_count(const KDPoint2D& lower, const KDPoint2D& upper) const {
         validate_box(lower, upper);
         return range_count_search(root_, lower, upper);
     }
 
     // CLOSED disk. Sorted by squared distance, then ID; radius is NOT squared.
-    std::vector<KDNeighbor2D> radius_search(KDPoint2D query, Real radius,
+    std::vector<KDNeighbor2D> radius_search(const KDPoint2D& query, const Real& radius,
                                            std::optional<std::size_t> excluded_id = std::nullopt) const {
         validate_query(query, excluded_id);
-        if (!std::isfinite(radius) || radius < 0) {
+        if (!cp_geometry::is_finite(radius) || radius < 0) {
             throw std::invalid_argument("KD-tree radius must be finite and nonnegative");
         }
         const Real squared_radius = radius * radius;
-        if (!std::isfinite(squared_radius)) {
+        if (!cp_geometry::is_finite(squared_radius)) {
             throw std::overflow_error("KD-tree squared radius is out of range");
         }
-        std::vector<KDNeighbor2D> result;
-        radius_search_impl(root_, query, squared_radius, excluded_id, result);
-        std::sort(result.begin(), result.end(), NeighborLess{});
-        return result;
+        return radius_results(query, squared_radius, excluded_id);
+    }
+
+    // CLOSED disk supplied by radius squared; no square root is required.
+    std::vector<KDNeighbor2D> radius_search_squared(const KDPoint2D& query, const Real& squared_radius,
+                                                  std::optional<std::size_t> excluded_id = std::nullopt) const {
+        validate_query(query, excluded_id);
+        if (!cp_geometry::is_finite(squared_radius) || squared_radius < 0) {
+            throw std::invalid_argument("KD-tree squared radius must be finite and nonnegative");
+        }
+        return radius_results(query, squared_radius, excluded_id);
     }
 };
+using KDTree2D=KDTree2DT<long double>;
 
 } // namespace cp_spatial

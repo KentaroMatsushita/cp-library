@@ -32,13 +32,17 @@
     "detail": "geometry_algorithms.html"
   },
   "geometry/base.hpp": {
-    "detail": "geometry.html"
+    "detail": "geometry.html",
+    "summary": "PointT<T>/LineT<T> による幾何の基本演算。有理数の厳密計算とbinary128に対応。",
+    "contract": "Point/Line は long double 版の別名。PointT<Rational>/LineT<Rational> で交点・射影・面積・内外判定を厳密に計算できます。__float128 は計算も戻り値もbinary128を維持。整数型で除算を伴う構成は切捨てを防ぐため拒否します。距離そのものと回転の有理数入力は long double 近似、距離二乗は厳密です。マクロは追加しません。"
   },
   "geometry/convex.hpp": {
     "detail": "geometry.html"
   },
   "geometry/halfplane.hpp": {
-    "detail": "geometry.html"
+    "detail": "geometry.html",
+    "summary": "ax+by<=c の半平面交差と、空集合・面積0・非零面積の3分類。有理数・binary128にも対応。",
+    "contract": "HalfPlaneT<T>{a,b,c} は a*x+b*y<=c。HalfPlane は long double の別名。half_plane_feasible は HalfPlaneFeasibility::EMPTY / DEGENERATE / POSITIVE_AREA を返し、非有界な直線・半直線も面積0に分類します。half_plane_intersection は従来どおり空・非有界・有界多角形・有界退化のRegionKindと実行可能点を返します。有理数では平方根・EPS・浮動変換を使いません。整数係数の便宜関数は geometry/rational.hpp。"
   },
   ".vscode/geometry/geometry.hpp": {
     "contract": "単独 include 可能。Geometry 名前空間を使い、グローバルな using namespace は出さない。T=long long の旧整数版で、積のオーバーフローと射影・交点の整数除算に注意。新規利用は geometry/base.hpp などの浮動小数点版を推奨。",
@@ -68,5 +72,14 @@
   },
   "geometry/directed_line_enumeration.hpp": {
     "detail": "directed_line_enumeration.html"
+  },
+  "geometry/rational.hpp": {
+    "detail": "scalar_types.html"
+  },
+  "geometry/scalar.hpp": {
+    "detail": "scalar_types.html"
+  },
+  "fraction/rational.hpp": {
+    "detail": "scalar_types.html"
   }
 }

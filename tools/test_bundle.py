@@ -74,7 +74,11 @@ def modes(bundler, source):
             source + ': mode changed local dependencies')
     require(default.unresolved == include_free.unresolved,
             source + ': mode changed unresolved reporting')
-    return (('standard', default, ''), ('include_free', include_free, CALLER_HEADERS))
+    headers=CALLER_HEADERS
+    for include in include_free.required_includes:
+        if '<boost/' in include or '<quadmath.h>' in include:
+            headers+=include+'\n'
+    return (('standard', default, ''), ('include_free', include_free, headers))
 
 
 def compile_run(directory, name, code, input_text=''):
@@ -83,7 +87,7 @@ def compile_run(directory, name, code, input_text=''):
     source.write_text(code, encoding='utf-8')
     # No include path to the repository: flattened local dependencies must stand alone.
     subprocess.run([os.environ.get('CXX', 'g++'), '-std=c++17', '-O1', '-w',
-                    str(source), '-o', str(binary)], check=True, timeout=120)
+                    str(source), '-o', str(binary), '-lquadmath'], check=True, timeout=120)
     subprocess.run([str(binary)], input=input_text, text=True, check=True, timeout=30)
 
 
@@ -298,11 +302,37 @@ int main() {
         assert(left>=previous); previous=left; ++sorted_lines;
     });
     assert(sorted_lines==6 && previous==1);
+
+    // One body checks both generated modes and the raw-template paste workflow.
+    using Q=Rational;
+    using RP=RationalPoint;
+    using RH=RationalHalfPlane;
+    const std::vector<RH> rectangle{{1,0,Q(1,3)},{-1,0,0},{0,1,Q(1,7)},{0,-1,0}};
+    assert(half_plane_feasible(rectangle)==HalfPlaneFeasibility::POSITIVE_AREA);
+    assert(half_plane_feasible(std::vector<RH>{{1,0,Q(1,3)},{-1,0,Q(-1,3)}})
+           ==HalfPlaneFeasibility::DEGENERATE);
+    assert(half_plane_feasible(std::vector<RH>{{1,0,0},{-1,0,Q(-1,3)}})
+           ==HalfPlaneFeasibility::EMPTY);
+    const auto exact_region=half_plane_intersection(rectangle);
+    assert(exact_region.kind==RegionKind::POLYGON && polygon_area(exact_region.polygon)==Q(1,21));
+    const std::vector<RP> rational_sites{{0,0},{Q(1,3),0},{0,Q(1,7)}};
+    const auto exact_disk=minimum_enclosing_circle_squared(rational_sites);
+    assert(exact_disk && exact_disk->center==RP(Q(1,6),Q(1,14)) && exact_disk->radius_squared==Q(29,882));
+    CP_DECLARE_VEC2(int, values, 2, 3, 4);
+    assert(values[1][2]==4 && CP_BIT_TEST(8|1,3)==1);
+#if defined(__SIZEOF_FLOAT128__) && __has_include(<quadmath.h>)
+    using F=__float128;
+    const F gap=scalar_ldexp(F(1),-90);
+    const PointT<F> precise{1+gap,0}, one{1,0};
+    assert(precise.x!=one.x && norm2(precise-one)==gap*gap);
+    const auto converted=point_cast<F>(RP(Q(1,3),Q(1,7)));
+    assert(scalar_abs(converted.x-F(1)/3)<scalar_ldexp(F(1),-110));
+#endif
 }
 '''
     pasted_headers = ('geometry/geometry.hpp', 'geometry/minimum_enclosing_circle.hpp',
                       'geometry/maximum_inscribed_circle.hpp', 'data_structure/kd_tree.hpp',
-                      'geometry/directed_line_enumeration.hpp')
+                      'geometry/directed_line_enumeration.hpp', 'geometry/rational.hpp')
     combined = '#include "my_template.hpp"\n'
     combined += ''.join('#include "'+header+'"\n' for header in pasted_headers)
     combined += entry_body
@@ -332,9 +362,10 @@ int main() {
     # do not share generated guards and are not promised to concatenate safely.
     raw_template = (root/'my_template.hpp').read_text(encoding='utf-8-sig')
     require(include_directives(raw_template), 'The raw template lost its own standard includes')
-    for mode, result, _ in modes(bundler, 'geometry_entry.hpp'):
+    for mode, result, prelude in modes(bundler, 'geometry_entry.hpp'):
         require(not result.unresolved, 'Single geometry bundle: '+str(result.unresolved))
-        pasted_program = raw_template+'\n'+result.code+'\n'+entry_body
+        # Include-free paste callers provide external Boost/quadmath headers too.
+        pasted_program = raw_template+'\n'+prelude+result.code+'\n'+entry_body
         compile_run(directory, 'single_bundle_after_raw_template_'+mode, pasted_program, '7\n')
 
     # Every published source must at least generate without an unsupported

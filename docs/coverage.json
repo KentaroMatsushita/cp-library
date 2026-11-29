@@ -151,5 +151,44 @@
   ],
   "verify/directed_line_enumeration.test.cpp": [
     "geometry/directed_line_enumeration.hpp"
+  ],
+  "verify/halfplane_feasible.test.cpp": [
+    "geometry/halfplane.hpp",
+    "geometry/rational.hpp",
+    "fraction/rational.hpp",
+    "geometry/scalar.hpp",
+    "geometry/base.hpp"
+  ],
+  "verify/rational_algorithms.test.cpp": [
+    "geometry/convex.hpp",
+    "geometry/algorithms.hpp",
+    "data_structure/kd_tree.hpp",
+    "geometry/base.hpp",
+    "geometry/scalar.hpp",
+    "fraction/rational.hpp"
+  ],
+  "verify/rational_topology.test.cpp": [
+    "geometry/delaunay.hpp",
+    "geometry/voronoi.hpp",
+    "geometry/power_diagram.hpp",
+    "geometry/directed_line_enumeration.hpp",
+    "geometry/halfplane.hpp",
+    "geometry/base.hpp",
+    "geometry/scalar.hpp",
+    "fraction/rational.hpp"
+  ],
+  "verify/rational_circle.test.cpp": [
+    "geometry/circle.hpp",
+    "geometry/minimum_enclosing_circle.hpp",
+    "geometry/maximum_inscribed_circle.hpp",
+    "geometry/base.hpp",
+    "geometry/scalar.hpp",
+    "fraction/rational.hpp"
+  ],
+  "verify/rational_compat.test.cpp": [
+    "geometry/geometry.hpp",
+    "geometry/rational.hpp",
+    "fraction/rational.hpp",
+    "my_template.hpp"
   ]
 }

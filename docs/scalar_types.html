@@ -1,0 +1,27 @@
+<h2 id="geometry-scalars">座標型：有理数・__float128</h2>
+<p><code>PointT&lt;T&gt;</code>、<code>LineT&lt;T&gt;</code>、<code>ConvexPolygonT&lt;T&gt;</code>、<code>CircleT&lt;T&gt;</code>、<code>VoronoiDiagramT&lt;T&gt;</code>、<code>cp_spatial::KDTree2DT&lt;T&gt;</code> のように型を指定します。従来の <code>Point</code>、<code>Line</code> などは <code>long double</code> 版の別名なので、そのまま使えます。</p>
+<pre><code>#include "geometry/rational.hpp"
+#include "geometry/geometry.hpp"
+namespace cg = cp_geometry;
+using Q = cg::Rational;
+using P = cg::PointT&lt;Q&gt;;
+
+std::vector&lt;P&gt; points{{0,0},{Q(1,3),0},{0,Q(1,7)}};
+auto hull = cg::convex_hull(points);
+Q area = cg::polygon_area(hull); // 1/42
+auto disk = cg::minimum_enclosing_circle_squared(points);
+// disk-&gt;center と disk-&gt;radius_squared は Q のまま。</code></pre>
+<p><code>Rational</code> は <a href="https://www.boost.org/latest/libs/multiprecision/doc/html/boost_multiprecision/tut/interval/rational/cpp_rational.html">Boost.Multiprecision の有理数</a>を使います。分子・分母は任意精度整数です。凸包・内外判定・直線交点・半平面・最近点対・KD-tree・Delaunay・Voronoi・Power Diagram・有向直線列挙は有理数のまま計算し、EPS や浮動小数点への変換を使いません。計算量の O 記号は算術・比較の回数で、整数のビット長に応じた計算時間が別途かかります。整数座標でも除算を伴う構成には <code>PointT&lt;Rational&gt;</code> を使います。</p>
+<table><tr><th>処理</th><th>有理数入力の結果</th></tr>
+<tr><td>射影・反射・多角形の交点・面積・重心</td><td>有理数で厳密</td></tr>
+<tr><td>距離・最小包含円・最大空円</td><td>距離の二乗／中心と半径の二乗なら厳密。<code>squared_segment_distance</code>、<code>squared_segment_segment_distance</code>、<code>minimum_enclosing_circle_squared</code> を使用</td></tr>
+<tr><td>円の交点・接線・円の共通面積・内接円・最大内接円・回転</td><td>一般には有理数で表せない。通常のAPIは <code>long double</code> の近似値を返す</td></tr></table>
+<p><code>__float128</code> 版は演算と戻り値も binary128 のまま保持します。GCC の <code>quadmath.h</code> と <a href="https://gcc.gnu.org/onlinedocs/libquadmath/Math-Library-Routines.html">libquadmath</a> が必要です。十進数は <code>strtoflt128</code> で直接読み、<code>quadmath_snprintf</code> で出力できます。double のリテラルを後からキャストしても失われた桁は戻りません。</p>
+<pre><code>using F = __float128;
+using FP = cp_geometry::PointT&lt;F&gt;;
+F x = strtoflt128("1.000000000000000000000000000001", nullptr);
+std::vector&lt;FP&gt; points128{{0,0},{x,0},{0,1}};
+cp_geometry::ConvexPolygonT&lt;F&gt; hull128(points128);
+F area128 = cp_geometry::polygon_area(hull128.vertices());
+// g++ -std=c++17 -O2 -iquote /path/to/cp_library main.cpp -lquadmath</code></pre>
+<p>通常の幾何の許容幅は <code>long double</code> が 1e-12、<code>__float128</code> が 1e-30、有理数は0です。Delaunay の浮動述語と最小包含円などは、それぞれのアルゴリズムに適した丸め誤差の評価を使います。有理数型には Boost の開発ヘッダが必要です（Ubuntu: <code>sudo apt install libboost-dev</code>）。通常の浮動小数点版だけなら Boost は読み込みません。</p>

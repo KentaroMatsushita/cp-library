@@ -6,7 +6,8 @@ import subprocess
 import tempfile
 
 ROOT=Path(__file__).resolve().parents[1]
-headers=['geometry/base.hpp','geometry/convex.hpp','geometry/halfplane.hpp',
+headers=['geometry/scalar.hpp','fraction/rational.hpp','geometry/rational.hpp',
+         'geometry/base.hpp','geometry/convex.hpp','geometry/halfplane.hpp',
          'geometry/circle.hpp','geometry/algorithms.hpp','geometry/delaunay.hpp',
          'geometry/voronoi.hpp','geometry/power_diagram.hpp','geometry/geometry.hpp',
          'geometry/minimum_enclosing_circle.hpp','geometry/maximum_inscribed_circle.hpp',
@@ -61,6 +62,16 @@ int main() {
     source_b.write_text('#include "geometry/geometry.hpp"\nlong double area(); int main() {return area()>0?0:1;}\n')
     output=temporary/'linked'
     subprocess.run([compiler,*flags,str(source_a),str(source_b),'-o',str(output)],check=True)
+    subprocess.run([str(output)],check=True)
+    source.write_text('''#include "geometry/rational.hpp"
+#include "my_template.hpp"
+int main() {
+    cp_geometry::Rational value(1,3);
+    CP_DECLARE_VEC2(int, grid, 2, 3, 7);
+    return value*3==1 && grid[1][2]==7 && CP_BIT_TEST(4,2) ? 0 : 1;
+}
+''')
+    subprocess.run([compiler,*flags,str(source),'-o',str(output),'-lquadmath'],check=True)
     subprocess.run([str(output)],check=True)
     # Competition submissions also paste the source instead of including it.
     pasted=temporary/'pasted.cpp'

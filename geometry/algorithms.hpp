@@ -1,29 +1,32 @@
 #pragma once
 #include "convex.hpp"
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <deque>
-#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <vector>
 
 namespace cp_geometry {
 
-struct ClosestPairResult {
+template<class T=Real>
+struct ClosestPairResultT {
     std::size_t first, second; // Indices in the original input, first != second.
-    Real squared_distance;
+    T squared_distance;
 };
+using ClosestPairResult=ClosestPairResultT<Real>;
 
 // O(N log N) time, O(N) extra memory. Empty optional for fewer than two points.
-// Ties are arbitrary. Coordinates and squared distances must fit in Real.
-inline std::optional<ClosestPairResult> closest_pair(const std::vector<Point>& points) {
+// Ties are arbitrary. Arithmetic/comparison counts; exact types retain T.
+template<class T=Real>
+std::optional<ClosestPairResultT<T>> closest_pair(const std::vector<PointT<T>>& points) {
+    using Point=PointT<T>;
+    using Result=ClosestPairResultT<T>;
     struct IndexedPoint { Point point; std::size_t index; };
     std::vector<IndexedPoint> sorted;
     sorted.reserve(points.size());
     for (std::size_t i = 0; i < points.size(); ++i) {
-        if (!std::isfinite(points[i].x) || !std::isfinite(points[i].y))
+        if (!is_finite(points[i].x) || !is_finite(points[i].y))
             throw std::invalid_argument("closest_pair needs finite coordinates");
         sorted.push_back({points[i], i});
     }
@@ -33,11 +36,11 @@ inline std::optional<ClosestPairResult> closest_pair(const std::vector<Point>& p
     });
     for (std::size_t i = 1; i < sorted.size(); ++i) {
         if (sorted[i-1].point.x == sorted[i].point.x && sorted[i-1].point.y == sorted[i].point.y)
-            return ClosestPairResult{sorted[i-1].index, sorted[i].index, 0};
+            return Result{sorted[i-1].index, sorted[i].index, T(0)};
     }
-    ClosestPairResult best{0, 1, norm2(points[0] - points[1])};
+    Result best{0, 1, norm2(points[0] - points[1])};
     auto consider = [&](const IndexedPoint& a, const IndexedPoint& b) {
-        Real distance = norm2(a.point - b.point);
+        T distance = norm2(a.point - b.point);
         if (distance < best.squared_distance) best = {a.index, b.index, distance};
     };
     auto by_y = [](const IndexedPoint& a, const IndexedPoint& b) {
@@ -52,7 +55,7 @@ inline std::optional<ClosestPairResult> closest_pair(const std::vector<Point>& p
             return;
         }
         std::size_t middle = left + (right - left) / 2;
-        Real split_x = sorted[middle].point.x;
+        T split_x = sorted[middle].point.x;
         self(self, left, middle);
         self(self, middle, right);
         std::merge(sorted.begin() + left, sorted.begin() + middle,
@@ -63,10 +66,10 @@ inline std::optional<ClosestPairResult> closest_pair(const std::vector<Point>& p
         // number of earlier points within sqrt(best.squared_distance).
         std::size_t count = 0;
         for (std::size_t i = left; i < right; ++i) {
-            Real dx = sorted[i].point.x - split_x;
+            T dx = sorted[i].point.x - split_x;
             if (dx * dx >= best.squared_distance) continue;
             for (std::size_t j = count; j > 0; --j) {
-                Real dy = sorted[i].point.y - buffer[left + j - 1].point.y;
+                T dy = sorted[i].point.y - buffer[left + j - 1].point.y;
                 if (dy * dy >= best.squared_distance) break;
                 consider(sorted[i], buffer[left + j - 1]);
             }
@@ -78,9 +81,10 @@ inline std::optional<ClosestPairResult> closest_pair(const std::vector<Point>& p
 }
 
 namespace algorithms_detail {
-inline void rotate_bottommost(std::vector<Point>& polygon) {
+template<class T>
+void rotate_bottommost(std::vector<PointT<T>>& polygon) {
     if (polygon.empty()) return;
-    auto first = std::min_element(polygon.begin(), polygon.end(), [](Point a, Point b) {
+    auto first = std::min_element(polygon.begin(), polygon.end(), [](const PointT<T>& a, const PointT<T>& b) {
         return a.y != b.y ? a.y < b.y : a.x < b.x;
     });
     std::rotate(polygon.begin(), first, polygon.end());
@@ -88,9 +92,11 @@ inline void rotate_bottommost(std::vector<Point>& polygon) {
 
 // The input is already a convex boundary in CCW order. Remove redundant
 // collinear vertices in linear time, including the closing two corners.
-inline std::vector<Point> strict_boundary(const std::vector<Point>& polygon) {
+template<class T>
+std::vector<PointT<T>> strict_boundary(const std::vector<PointT<T>>& polygon) {
+    using Point=PointT<T>;
     std::deque<Point> boundary;
-    for (Point point : polygon) {
+    for (const Point& point : polygon) {
         if (!boundary.empty() && near(boundary.back(), point)) continue;
         while (boundary.size() > 1 &&
                sign(cross(boundary.back() - boundary[boundary.size()-2], point - boundary.back())) <= 0)
@@ -114,7 +120,9 @@ inline std::vector<Point> strict_boundary(const std::vector<Point>& polygon) {
 // O(N+M), including degeneracies. Inputs must be strict CCW convex boundaries
 // without a repeated closing vertex, or an empty/one-point/two-point hull.
 // Result is strict CCW, starting at its minimum (y,x) vertex.
-inline std::vector<Point> minkowski_sum_convex(std::vector<Point> a, std::vector<Point> b) {
+template<class T=Real>
+std::vector<PointT<T>> minkowski_sum_convex(std::vector<PointT<T>> a, std::vector<PointT<T>> b) {
+    using Point=PointT<T>;
     if (a.empty() || b.empty()) return {};
     algorithms_detail::rotate_bottommost(a);
     algorithms_detail::rotate_bottommost(b);
@@ -144,36 +152,52 @@ inline std::vector<Point> minkowski_sum_convex(std::vector<Point> a, std::vector
 
 // Arbitrary point clouds are first replaced by their convex hulls.
 // O(N log N + M log M); this is the sum of convex hulls, not a nonconvex union.
-inline std::vector<Point> minkowski_sum(std::vector<Point> a, std::vector<Point> b) {
+template<class T=Real>
+std::vector<PointT<T>> minkowski_sum(std::vector<PointT<T>> a, std::vector<PointT<T>> b) {
     return minkowski_sum_convex(convex_hull(std::move(a)), convex_hull(std::move(b)));
 }
 
 // Area centroid of a simple polygon, in either orientation. O(N).
-// Throws for fewer than three points or absolute doubled area <= eps.
-inline Point polygon_centroid(const std::vector<Point>& polygon) {
+// Zero area is rejected exactly for rational types, with eps for floating types.
+template<class T=Real>
+PointT<T> polygon_centroid(const std::vector<PointT<T>>& polygon) {
+    static_assert(!std::numeric_limits<T>::is_integer,"polygon_centroid requires rational or floating-point coordinates");
+    using Point=PointT<T>;
     if (polygon.size() < 3) throw std::invalid_argument("polygon_centroid needs positive area");
     Point origin = polygon[0], moment{};
-    Real twice_area = 0;
+    T twice_area = 0;
     for (std::size_t i = 1; i + 1 < polygon.size(); ++i) {
         Point a = polygon[i] - origin, b = polygon[i+1] - origin;
-        Real triangle_area = cross(a, b);
+        T triangle_area = cross(a, b);
         twice_area += triangle_area;
         moment = moment + (a + b) * triangle_area;
     }
-    if (std::abs(twice_area) <= eps) throw std::invalid_argument("polygon_centroid needs positive area");
-    return origin + moment / (3 * twice_area);
+    if (scalar_abs(twice_area) <= tolerance<T>()) throw std::invalid_argument("polygon_centroid needs positive area");
+    return origin + moment / (T(3) * twice_area);
 }
 
 // Closed segments, including point segments. O(1).
-inline Real segment_segment_distance(Point a, Point b, Point c, Point d) {
+template<class T=Real>
+T squared_segment_segment_distance(const PointT<T>& a, const PointT<T>& b,
+                                  const PointT<T>& c, const PointT<T>& d) {
     if (segments_intersect(a, b, c, d)) return 0;
-    return (std::min)({segment_distance(a, b, c), segment_distance(a, b, d),
-                       segment_distance(c, d, a), segment_distance(c, d, b)});
+    return (std::min)({squared_segment_distance(a, b, c), squared_segment_distance(a, b, d),
+                       squared_segment_distance(c, d, a), squared_segment_distance(c, d, b)});
+}
+
+// The distance need not be rational; request its square for an exact result.
+template<class T=Real>
+auto segment_segment_distance(const PointT<T>& a, const PointT<T>& b,
+                              const PointT<T>& c, const PointT<T>& d) {
+    const T squared=squared_segment_segment_distance(a,b,c,d);
+    if constexpr (is_floating_v<T>) return scalar_sqrt(squared);
+    else return scalar_sqrt(approximate(squared));
 }
 
 // Reflection of a point across an infinite line. O(1).
-inline Point reflection(const Line& line, Point point) {
-    return projection(line, point) * 2 - point;
+template<class T=Real>
+PointT<T> reflection(const LineT<T>& line, const PointT<T>& point) {
+    return projection(line, point) * T(2) - point;
 }
 
 } // namespace cp_geometry

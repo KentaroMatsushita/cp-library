@@ -254,6 +254,16 @@
     "verify/template.test.cpp",
     "verify/voronoi_review.test.cpp",
     "verify/voronoi.test.cpp",
-    "Wavelet_Matrix_xor.cpp"
+    "Wavelet_Matrix_xor.cpp",
+    "docs/notes-scalar-types.json",
+    "docs/scalar_types.html",
+    "fraction/rational.hpp",
+    "geometry/rational.hpp",
+    "geometry/scalar.hpp",
+    "verify/halfplane_feasible.test.cpp",
+    "verify/rational_algorithms.test.cpp",
+    "verify/rational_circle.test.cpp",
+    "verify/rational_compat.test.cpp",
+    "verify/rational_topology.test.cpp"
   ]
 }

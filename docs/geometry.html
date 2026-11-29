@@ -27,7 +27,22 @@ auto region=cg::half_plane_intersection(constraints);
 // region.kind == cg::RegionKind::POLYGON
 auto area=cg::polygon_area(region.polygon); // 12
 auto clipped=cg::half_plane_intersection(constraints, cg::Point{-10,-10}, cg::Point{10,10});</code></pre>
-<p>境界を含む閉不等式です。a=b=0,c&gt;=0 は制約なし、c&lt;0 は矛盾として扱います。法線を正規化するため正の係数倍で意味は変わりません。従来の <code>std::vector&lt;Line&gt;</code> 入力では有向直線の左側を残します。空配列を直接 {} で渡すと型が曖昧になるため、空の場合も vector の型を明示してください。</p>
+<p>境界を含む閉不等式です。a=b=0,c&gt;=0 は制約なし、c&lt;0 は矛盾として扱います。係数を正の数で倍しても意味は変わりません。浮動小数点版は法線を正規化し、有理数版は平方根を使わず係数を保ちます。従来の <code>std::vector&lt;Line&gt;</code> 入力では有向直線の左側を残します。空配列を直接 {} で渡すと型が曖昧になるため、空の場合も vector の型を明示してください。</p>
+<h2>半平面の実行可能性を3分類する</h2>
+<p><code>half_plane_feasible(constraints)</code> は有界・非有界を問わず、共通部分を次の3種類に分けます。直線や半直線も面積0として区別します。</p>
+<table><tr><th>HalfPlaneFeasibility</th><th>共通部分</th></tr><tr><td>EMPTY</td><td>満たす点がない</td></tr><tr><td>DEGENERATE</td><td>満たす点はあるが面積0。点・線分・半直線・直線</td></tr><tr><td>POSITIVE_AREA</td><td>非零面積。有界多角形・非有界な帯・扇形・全平面など</td></tr></table>
+<pre><code>#include "geometry/rational.hpp"
+namespace cg=cp_geometry;
+std::vector&lt;cg::IntegerHalfPlane&gt; h{{1,0,0},{-1,0,0}};
+auto kind=cg::half_plane_feasible_integer(h);
+// kind == cg::HalfPlaneFeasibility::DEGENERATE: x=0
+
+using Q=cg::Rational;
+std::vector&lt;cg::HalfPlaneT&lt;Q&gt;&gt; tiny{
+    {-1,0,0},{0,-1,0},{1,0,Q(1,1000000000)},{0,1,Q(1,1000000000)}
+};
+auto exact=cg::half_plane_feasible(tiny); // POSITIVE_AREA</code></pre>
+<p>整数版は最初に任意精度有理数へ変換し、分子・分母の整数演算だけで判定します。有理数版は実行可能点を求め、その点で等号になる制約の向きから内部があるかを判定します。面積の数値積分や大きな仮の矩形は使いません。期待 O(N log N)、最悪 O(N²) 回の算術・比較です。</p>
 <table><tr><th>RegionKind</th><th>結果</th></tr>
 <tr><td>EMPTY</td><td>実行可能点なし</td></tr>
 <tr><td>UNBOUNDED</td><td>非有界。直線・半直線を含む。witness は実行可能点</td></tr>
@@ -35,7 +50,7 @@ auto clipped=cg::half_plane_intersection(constraints, cg::Point{-10,-10}, cg::Po
 <tr><td>DEGENERATE</td><td>有界の点・線分。witness のみ返す。線分の端点は返さない</td></tr></table>
 <p>一般版は乱択増分の実行可能性判定と偏角ソート・deque を使い、期待 O(N log N)、最悪 O(N²) です。再現可能な固定シードなので最悪計算量保証ではありません。矩形付きの版は矩形も制約に含めた O(N log N) のアルゴリズムで、空・点・線分なら空配列です。勝手に大きい定数で無限領域を近似する仕様ではありません。</p>
 <h2>精度と制限</h2>
-<p>Real は long double、eps=1e-12 は絶対誤差です。点距離、直線の単位方向、外積・面積で尺度の意味が異なるため、極小図形・ほぼ共線な点・ほぼ平行な直線を厳密に区別する整数幾何ではありません。法線の角度差が eps 以下の半平面は平行として扱います。ほぼ平行な制約に対する大きな領域では結果の誤差が増幅されます。</p>
+<p>従来の Real は long double、eps=1e-12 は絶対誤差です。__float128 版の通常の許容幅は1e-30です。浮動小数点版は点距離、直線の単位方向、外積・面積で尺度の意味が異なり、極小図形・ほぼ共線・ほぼ平行な入力では誤差が残ります。有理数版は0との厳密比較を使い、この許容幅による同一視をしません。</p>
 <p>座標・内積・外積・中間結果が Real に収まる有限値を想定します。巨大な平行移動は面積の相対座標化で軽減しましたが、境界上の点に単位方向を足すことも表現できないほど遠い半平面では座標の平行移動・スケーリングが必要です。ソートに epsilon 比較は使いません。</p>
 <h2>参考問題・アルゴリズム</h2>
 <p><a href="https://cp-algorithms.com/geometry/halfplane-intersection.html">cp-algorithms: Half-plane intersection</a> のソートと deque による考え方、<a href="https://judge.u-aizu.ac.jp/onlinejudge/description.jsp?id=CGL_3_C">AOJ CGL_3_C</a> の内外判定を参考にしました。実装はこのライブラリ用です。円と最近点対等の参考資料は各モジュールに記載しています。</p>

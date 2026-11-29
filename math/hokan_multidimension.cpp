@@ -220,7 +220,7 @@ vector<pair<vector<int>, mint>> hokan_multidim(vector<vector<mint>> v, vector<mi
     vector<vi> f;
     rep(k, maxk + 1) {
         fore(w, FixedSumVec(k, si(v[0]))) { f.emplace_back(w); }
-        vv(mint, A, si(v), si(f));
+        CP_DECLARE_VEC2(mint, A, si(v), si(f));
         vmint B(si(v));
         rep(i, si(v)) {
             rep(j, si(f)) {

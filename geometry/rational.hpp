@@ -1,0 +1,22 @@
+#pragma once
+#include "../fraction/rational.hpp"
+#include "halfplane.hpp"
+
+namespace cp_geometry {
+using Rational = cp_arithmetic::Rational;
+using RationalPoint = PointT<Rational>;
+using RationalLine = LineT<Rational>;
+using RationalHalfPlane = HalfPlaneT<Rational>;
+using RationalConvexPolygon = ConvexPolygonT<Rational>;
+using IntegerHalfPlane = HalfPlaneT<long long>;
+
+// Integer input, exact rational intermediates; no fixed-width products or floats.
+template<class Integer> HalfPlaneFeasibility half_plane_feasible_integer(
+        const std::vector<HalfPlaneT<Integer>>& constraints) {
+    static_assert(std::numeric_limits<Integer>::is_integer, "integer coefficients required");
+    std::vector<RationalHalfPlane> exact;
+    exact.reserve(constraints.size());
+    for (const auto& h : constraints) exact.push_back({Rational(h.a),Rational(h.b),Rational(h.c)});
+    return half_plane_feasible(exact);
+}
+} // namespace cp_geometry

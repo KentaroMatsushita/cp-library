@@ -27,8 +27,7 @@ struct IntegerPoint {
     Wide y;
 };
 
-template<class PointType>
-inline void validate_distinct(const std::vector<PointType>& points) {
+template <class PointType> inline void validate_distinct(const std::vector<PointType>& points) {
     std::vector<std::size_t> order(points.size());
     std::iota(order.begin(), order.end(), std::size_t(0));
     std::sort(order.begin(), order.end(), [&](std::size_t first, std::size_t second) {
@@ -39,13 +38,12 @@ inline void validate_distinct(const std::vector<PointType>& points) {
     for (std::size_t index = 1; index < order.size(); ++index) {
         const auto& first = points[order[index - 1]];
         const auto& second = points[order[index]];
-        if (first.x == second.x && first.y == second.y) {
+        if (first.x == second.x && first.y == second.y)
             throw std::invalid_argument("directed lines need distinct point coordinates");
-        }
     }
 }
 
-template<class PointType>
+template <class PointType>
 inline int angle_half(const std::vector<PointType>& points, std::size_t origin,
                       std::size_t target) {
     // Compare coordinates instead of subtracting: this also avoids overflow.
@@ -57,22 +55,28 @@ class IntegerPredicates {
     std::vector<IntegerPoint> points_;
 
     static int value_sign(Wide value) { return (value > 0) - (value < 0); }
+
     static UnsignedWide magnitude(Wide value) {
         return static_cast<UnsignedWide>(value < 0 ? -value : value);
     }
 
-public:
+  public:
     explicit IntegerPredicates(std::vector<IntegerPoint> points) : points_(std::move(points)) {}
+
     std::size_t size() const { return points_.size(); }
+
     int compare_x(std::size_t first, std::size_t second) const {
         return (points_[first].x > points_[second].x) - (points_[first].x < points_[second].x);
     }
+
     int compare_y(std::size_t first, std::size_t second) const {
         return (points_[first].y > points_[second].y) - (points_[first].y < points_[second].y);
     }
+
     int half(std::size_t origin, std::size_t target) const {
         return angle_half(points_, origin, target);
     }
+
     int orient(std::size_t origin, std::size_t first, std::size_t second) const {
         const Wide ax = points_[first].x - points_[origin].x;
         const Wide ay = points_[first].y - points_[origin].y;
@@ -91,36 +95,39 @@ public:
     }
 };
 
-class FloatingPredicates {
-    std::vector<Point> points_;
-    delaunay_detail::Predicates predicates_;
+template <class T> class FieldPredicates {
+    std::vector<PointT<T>> points_;
+    delaunay_detail::PredicatesT<T> predicates_;
 
-public:
-    explicit FloatingPredicates(std::vector<Point> points)
+  public:
+    explicit FieldPredicates(std::vector<PointT<T>> points)
         : points_(std::move(points)), predicates_(points_) {}
+
     std::size_t size() const { return points_.size(); }
+
     int compare_x(std::size_t first, std::size_t second) const {
         return (points_[first].x > points_[second].x) - (points_[first].x < points_[second].x);
     }
+
     int compare_y(std::size_t first, std::size_t second) const {
         return (points_[first].y > points_[second].y) - (points_[first].y < points_[second].y);
     }
+
     int half(std::size_t origin, std::size_t target) const {
         return angle_half(points_, origin, target);
     }
+
     int orient(std::size_t origin, std::size_t first, std::size_t second) const {
         return predicates_.orient(origin, first, second);
     }
 };
 
-template<class PointType, class Operation>
+template <class PointType, class Operation>
 inline void with_snapshot(const std::vector<PointType>& input, Operation&& operation) {
     using X = std::remove_cv_t<std::remove_reference_t<decltype(std::declval<PointType>().x)>>;
     using Y = std::remove_cv_t<std::remove_reference_t<decltype(std::declval<PointType>().y)>>;
-    static_assert(std::is_arithmetic_v<X> && std::is_arithmetic_v<Y>,
-                  "point coordinates must be built-in integers or floating-point numbers");
     static_assert((!std::is_integral_v<X> || sizeof(X) <= 8) &&
-                  (!std::is_integral_v<Y> || sizeof(Y) <= 8),
+                      (!std::is_integral_v<Y> || sizeof(Y) <= 8),
                   "integral coordinates must have at most 64 bits");
     if constexpr (std::is_integral_v<X> && std::is_integral_v<Y>) {
         std::vector<IntegerPoint> points;
@@ -129,7 +136,7 @@ inline void with_snapshot(const std::vector<PointType>& input, Operation&& opera
         validate_distinct(points);
         if (points.size() < 2) return;
         operation(IntegerPredicates(std::move(points)));
-    } else {
+    } else if constexpr (std::is_arithmetic_v<X> && std::is_arithmetic_v<Y>) {
 #if defined(__FAST_MATH__) && (defined(__clang__) || !defined(__GNUC__))
         // Reject before isfinite/trunc/casts: fast-math may assume away NaNs.
         throw std::invalid_argument("directed-line floating predicates require no fast-math");
@@ -141,13 +148,14 @@ inline void with_snapshot(const std::vector<PointType>& input, Operation&& opera
         for (const auto& point : input) {
             const Point converted{Real(point.x), Real(point.y)};
             // Avoid inheriting a std::isfinite wrapper compiled with fast-math.
-            if (!__builtin_isfinite(converted.x) || !__builtin_isfinite(converted.y)) {
+            if (!__builtin_isfinite(converted.x) || !__builtin_isfinite(converted.y))
                 throw std::invalid_argument("directed lines need finite point coordinates");
-            }
             points.push_back(converted);
             for (Real coordinate : {converted.x, converted.y}) {
                 if (!(coordinate >= -limit && coordinate < limit &&
-                      std::trunc(coordinate) == coordinate)) integral = false;
+                      std::trunc(coordinate) == coordinate)) {
+                    integral = false;
+                }
             }
         }
         validate_distinct(points);
@@ -159,26 +167,41 @@ inline void with_snapshot(const std::vector<PointType>& input, Operation&& opera
             for (Point point : points) exact.push_back({Wide(point.x), Wide(point.y)});
             operation(IntegerPredicates(std::move(exact)));
         } else {
-            operation(FloatingPredicates(std::move(points)));
+            operation(FieldPredicates<Real>(std::move(points)));
         }
 #endif
+    } else {
+        static_assert(std::is_same_v<X, Y>,
+                      "exact point coordinates must have the same scalar type");
+#if defined(__FAST_MATH__) && (defined(__clang__) || !defined(__GNUC__))
+        if constexpr (is_floating_v<X>)
+            throw std::invalid_argument("directed-line floating predicates require no fast-math");
+#endif
+        std::vector<PointT<X>> points;
+        points.reserve(input.size());
+        for (const auto& point : input) {
+            if (!is_finite(point.x) || !is_finite(point.y))
+                throw std::invalid_argument("directed lines need finite point coordinates");
+            points.push_back({point.x, point.y});
+        }
+        validate_distinct(points);
+        if (points.size() < 2) return;
+        operation(FieldPredicates<X>(std::move(points)));
     }
 }
 
-template<class Predicates, class Callback>
+template <class Predicates, class Callback>
 inline void enumerate(const Predicates& predicates, Callback& callback) {
     const std::size_t count = predicates.size();
-    if (count > std::numeric_limits<std::size_t>::max() / 2) {
+    if (count > std::numeric_limits<std::size_t>::max() / 2)
         throw std::length_error("too many points for directed-line enumeration");
-    }
     const std::size_t directions = count - 1;
     std::vector<std::size_t> order;
     order.reserve(directions);
     for (std::size_t origin = 0; origin < count; ++origin) {
         order.clear();
-        for (std::size_t target = 0; target < count; ++target) {
+        for (std::size_t target = 0; target < count; ++target)
             if (origin != target) order.push_back(target);
-        }
         std::sort(order.begin(), order.end(), [&](std::size_t first, std::size_t second) {
             const int first_half = predicates.half(origin, first);
             const int second_half = predicates.half(origin, second);
@@ -191,12 +214,16 @@ inline void enumerate(const Predicates& predicates, Callback& callback) {
             std::size_t end = start + 1;
             while (end < directions &&
                    predicates.half(origin, order[start]) == predicates.half(origin, order[end]) &&
-                   predicates.orient(origin, order[start], order[end]) == 0) ++end;
+                   predicates.orient(origin, order[start], order[end]) == 0) {
+                ++end;
+            }
             // Skip the entire same-ray group before starting the open semicircle.
             // cross >= 0 would incorrectly include points on the opposite ray.
             if (right < end) right = end;
             while (right < start + directions &&
-                   predicates.orient(origin, order[start], order[right % directions]) > 0) ++right;
+                   predicates.orient(origin, order[start], order[right % directions]) > 0) {
+                ++right;
+            }
             const std::size_t left_count = right - end;
             for (std::size_t position = start; position < end; ++position) {
                 std::invoke(callback, std::size_t(origin), std::size_t(order[position]),
@@ -214,7 +241,7 @@ inline void enumerate(const Predicates& predicates, Callback& callback) {
 // are rejected. Order: input origin, then angle in [0, 2*pi), then original ID.
 // O(N^2 + callback cost) time and O(N^2) extra memory, using a dual arrangement.
 // The input is snapshotted before building the arrangement or invoking callbacks.
-template<class PointType, class Callback>
+template <class PointType, class Callback>
 inline void for_each_directed_line(const std::vector<PointType>& points, Callback&& callback) {
     static_assert(std::is_invocable_v<Callback&, std::size_t, std::size_t, std::size_t>,
                   "callback must accept (from, to, left_count)");
@@ -225,7 +252,7 @@ inline void for_each_directed_line(const std::vector<PointType>& points, Callbac
 
 // Same callback records/order with O(N) extra memory and O(N^2 log N) time.
 // This alternative sorts directions independently for each origin.
-template<class PointType, class Callback>
+template <class PointType, class Callback>
 inline void for_each_directed_line_low_memory(const std::vector<PointType>& points,
                                               Callback&& callback) {
     static_assert(std::is_invocable_v<Callback&, std::size_t, std::size_t, std::size_t>,
@@ -238,17 +265,16 @@ inline void for_each_directed_line_low_memory(const std::vector<PointType>& poin
 // Same records in nondecreasing left_count order, stable within each count.
 // O(N^2 + callback cost) time, O(N^2) extra memory. All records are collected
 // before the first callback. An encoded (from,to) uses one size_t in its bucket.
-template<class PointType, class Callback>
+template <class PointType, class Callback>
 inline void for_each_directed_line_by_left_count(const std::vector<PointType>& points,
-                                                Callback&& callback) {
+                                                 Callback&& callback) {
     static_assert(std::is_invocable_v<Callback&, std::size_t, std::size_t, std::size_t>,
                   "callback must accept (from, to, left_count)");
     directed_line_detail::with_snapshot(points, [&](const auto& predicates) {
         const std::size_t count = predicates.size();
         const std::size_t width = count - 1;
-        if (count > std::numeric_limits<std::size_t>::max() / width) {
+        if (count > std::numeric_limits<std::size_t>::max() / width)
             throw std::length_error("too many directed lines to encode");
-        }
         std::vector<std::vector<std::size_t>> buckets(width);
         auto collect = [&](std::size_t from, std::size_t to, std::size_t left_count) {
             const std::size_t offset = to < from ? to : to - 1;

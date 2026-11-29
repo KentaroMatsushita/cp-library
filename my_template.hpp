@@ -140,7 +140,7 @@ template <typename T = ll, typename S> T SUM(const S &v) { return accumulate(all
 #define MAX(v) *max_element(all(v))
 #define overload2(_1, _2, name, ...) name
 #define vec(type, name, ...) vector<type> name(__VA_ARGS__)
-#define vv(type, name, h, ...) vector<vector<type>> name(h, vector<type>(__VA_ARGS__))
+#define CP_DECLARE_VEC2(type, name, h, ...) vector<vector<type>> name(h, vector<type>(__VA_ARGS__))
 #define vvv(type, name, h, w, ...) vector<vector<vector<type>>> name(h, vector<vector<type>>(w, vector<type>(__VA_ARGS__)))
 #define vvvv(type, name, a, b, c, ...)                                                                                                                         \
     vector<vector<vector<vector<type>>>> name(a, vector<vector<vector<type>>>(b, vector<vector<type>>(c, vector<type>(__VA_ARGS__))))
@@ -392,7 +392,7 @@ ll min(int x, ll y) { return min((ll)x, y); }
 ll min(ll x, int y) { return min(x, (ll)y); }
 // bit 演算系
 #define bit(i) (1LL << i)       // (1 << i)
-#define test(b, i) (b >> i & 1) // b の i bit 目が立っているか
+#define CP_BIT_TEST(b, i) (((b) >> (i)) & 1) // b の i bit 目が立っているか
 ll pow2(int i) { return 1LL << i; }
 int topbit(signed t) { return t == 0 ? -1 : 31 - __builtin_clz(t); }
 int topbit(ll t) { return t == 0 ? -1 : 63 - __builtin_clzll(t); }
@@ -511,7 +511,7 @@ template <typename T> struct edge {
         return *this;
     }
     operator int() const { return to; }
-    friend ostream& operator<<(ostream &os, const edge &e) { return os << e.to; }
+    friend ostream &operator<<(ostream &os, const edge &e) { return os << e.to; }
 };
 template <typename T> using Edges = vector<edge<T>>;
 
@@ -579,7 +579,7 @@ istream &operator>>(istream &is, i128 &v) {
     for(int i = 0; i < (int)s.size(); i++) {
         if(isdigit(s[i])) { magnitude = magnitude * 10 + s[i] - '0'; }
     }
-    v = s[0] == '-' ? i128(__uint128_t(0)-magnitude) : i128(magnitude);
+    v = s[0] == '-' ? i128(__uint128_t(0) - magnitude) : i128(magnitude);
     return is;
 }
 

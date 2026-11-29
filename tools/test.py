@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory(prefix='cp-library-') as temp:
     for source in selected:
         binary = str(Path(temp) / source.stem)
         print(f'Compile {source.name}', flush=True)
-        subprocess.run([os.environ.get('CXX', 'g++'), *flags, str(source), '-o', binary], check=True)
+        subprocess.run([os.environ.get('CXX', 'g++'), *flags, str(source), '-o', binary, '-lquadmath'], check=True)
         subprocess.run([binary], check=True, timeout=120)
 if before != fingerprint():
     raise RuntimeError('Sources changed while testing; rerun verification.')
