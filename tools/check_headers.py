@@ -8,7 +8,7 @@ import tempfile
 ROOT=Path(__file__).resolve().parents[1]
 headers=['heuristic/search_common.hpp','heuristic/beam_search.hpp',
          'heuristic/simulated_annealing.hpp','heuristic/search.hpp',
-         'geometry/scalar.hpp','fraction/rational.hpp','geometry/rational.hpp',
+         'geometry/scalar.hpp','fraction/rational_base.hpp','fraction/rational.hpp','geometry/rational.hpp',
          'geometry/base.hpp','geometry/convex.hpp','geometry/halfplane.hpp',
          'geometry/circle.hpp','geometry/algorithms.hpp','geometry/delaunay.hpp',
          'geometry/voronoi.hpp','geometry/power_diagram.hpp','geometry/geometry.hpp',
@@ -19,9 +19,15 @@ headers=['heuristic/search_common.hpp','heuristic/beam_search.hpp',
          'tree/HLD.cpp','tree/tree_compressing.cpp','tree/tree_util.hpp','data_structure/Wavelet_Matrix.cpp',
          'modular/modint1.cpp']
 compiler=os.environ.get('CXX','g++')
-flags=['-std=c++17','-iquote',str(ROOT),'-Wall','-Wextra','-Wno-sign-compare']
+flags=['-std='+os.environ.get('CXXSTD','c++20'),'-iquote',str(ROOT),'-Wall','-Wextra','-Wno-sign-compare']
 with tempfile.TemporaryDirectory(prefix='cp-headers-') as folder:
     temporary=Path(folder)
+    # Fixed-width rational arithmetic needs only the standard library, no Boost
+    # or quadmath declarations and no additional link libraries.
+    fixed=temporary/'fixed_rational'
+    subprocess.run([compiler,*flags,'-DCP_RATIONAL_FIXED_ONLY',
+                    str(ROOT/'verify/rational_type.test.cpp'),'-o',str(fixed)],check=True)
+    subprocess.run([str(fixed)],check=True)
     for header in headers:
         source=temporary/'header.cpp'
         source.write_text(f'#include "{header}"\nint main() {{}}\n')

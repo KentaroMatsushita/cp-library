@@ -7,7 +7,7 @@ import json
 import argparse
 import re
 from library import sources, SUPPORT_FILES
-from bundle import source_lines
+from bundle import Bundler, source_lines
 
 parser=argparse.ArgumentParser()
 parser.add_argument('--site',default='_site')
@@ -18,6 +18,7 @@ class Links(HTMLParser):
         super().__init__()
         self.links=[]
         self.viewers=[]
+        self.builders=[]
         self.code=[]
         self.in_code=False
         self.bundle=[]
@@ -27,12 +28,13 @@ class Links(HTMLParser):
     def handle_starttag(self,tag,attrs):
         attributes=dict(attrs)
         if 'data-code-viewer' in attributes: self.viewers.append(attributes)
+        if 'data-bundle-builder' in attributes: self.builders.append(attributes)
         if 'data-download' in attributes: self.download=attributes['href']
         if 'data-bundle-toggle' in attributes: self.toggle=attributes
         if tag=='code' and attributes.get('id')=='source': self.in_code=True
         if tag=='template' and 'data-bundle-source' in attributes: self.in_bundle=True
         for k,v in attrs:
-            if k in ('href','src','data-bundle','data-source') and v: self.links.append(v)
+            if k in ('href','src','data-bundle','data-source','data-index') and v: self.links.append(v)
     def handle_endtag(self,tag):
         if tag=='code': self.in_code=False
         if tag=='template': self.in_bundle=False
@@ -41,8 +43,13 @@ class Links(HTMLParser):
         if self.in_bundle: self.bundle.append(data)
 
 failures=[]
+builder_indexes=[]
 for page in root.rglob('*.html'):
     p=Links();p.feed(page.read_text())
+    for builder in p.builders:
+        target=(page.parent/unquote(urlsplit(builder['data-index']).path)).resolve()
+        assert target.is_relative_to(root) and target.is_file(), f'Invalid builder index: {page}'
+        builder_indexes.append(target)
     for viewer in p.viewers:
         assert viewer.get('data-initial-mode')=='source', f'Initial mode is not Code: {page}'
         assert p.toggle.get('aria-pressed')=='false', f'Incorrect Bundle toggle: {page}'
@@ -68,4 +75,11 @@ manifest=json.loads((root/'manifest.json').read_text())
 assert set(manifest['sources'])|set(manifest['support_files'])==published
 bundled={p.relative_to(root/'bundle').as_posix() for p in (root/'bundle').rglob('*') if p.is_file()}
 assert bundled==set(sources())==set(manifest['bundle_files']), 'Bundle files differ from the explicit allowlist'
+assert len(builder_indexes)==1 and (root/'combine.html').is_file(), 'Missing combined-copy page'
+data=json.loads(builder_indexes[0].read_text())
+expected=set(sources())|{p for p in SUPPORT_FILES if not p.endswith('LICENSE')}
+assert data['version']==1 and set(data['files'])==expected, 'Builder recipes exceed publication boundary'
+assert len(data['entries'])==len(sources()) and {e['path'] for e in data['entries']}==set(sources()), 'Invalid builder selection list'
+bundler=Bundler()
+assert all(data['files'][p]==bundler.browser_recipe(p) for p in expected), 'Stale builder recipes'
 print(f'Documentation links and allowlist passed: {len(manifest["sources"])} sources and {len(SUPPORT_FILES)} support files.')

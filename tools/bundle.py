@@ -209,6 +209,7 @@ class Bundler:
         self._checked = {}
         self._parsed = {}
         self._resolved = {}
+        self._recipes = {}
         self._safe_parents = set()
 
     def checked_path(self, path):
@@ -303,13 +304,81 @@ class Bundler:
                     result.append(resolved)
         return result
 
+    def browser_recipe(self, path):
+        """Lex/render one allowlisted file for the Python and browser executors."""
+        if path in self._recipes:
+            return self._recipes[path]
+        lines, once, guarded = self.parsed_source(path)
+        parts = []
+
+        def append(part):
+            if isinstance(part, str) and parts and isinstance(parts[-1], str):
+                parts[-1] += part
+            else:
+                parts.append(part)
+
+        for line in lines:
+            text = line.original if line.original.endswith('\n') else line.original+'\n'
+            directive = DIRECTIVE.match(line.visible) if line.directive else None
+            keyword = directive[1] if directive else None
+            if keyword in ('if', 'ifdef', 'ifndef', 'elif', 'else', 'endif'):
+                truth = constant_condition(line.visible[directive.end():]) if keyword in ('if', 'elif') else None
+                append(dict(kind=keyword, text=text, truth=truth, line=line.number))
+                continue
+            if line.directive and PRAGMA_ONCE.fullmatch(line.visible.rstrip('\r\n')):
+                append(remove_directive(line, re.search(r'once\b', line.visible).end()))
+                continue
+            match = include_match(line)
+            without = remove_directive(line, len(line.visible.rstrip())) if keyword == 'include' else None
+            if not match:
+                if keyword != 'include':
+                    append(text)
+                    continue
+                operand = line.visible[directive.end():].strip()
+                append(dict(kind='external', text=text, without=without,
+                            include='#include'+(' '+operand if operand else ''),
+                            unresolved=f'{path}: {operand} (macro or unsupported include)'))
+                continue
+            child = self.resolve_include(path, match[2], match[1] == '"')
+            if child:
+                if match[4].strip():
+                    raise BundleError(f'Unexpected tokens after include: {path}:{line.number}')
+                start, finish = line.visible.index('#'), match.end(3)
+                prefix = line.original[:line.offsets[start]]
+                suffix = line.original[line.offsets[finish]:]
+                suffix_number = line.number+line.original[:line.offsets[finish]].count('\n')
+                if not suffix.endswith('\n'):
+                    suffix += '\n'
+                append(dict(kind='local', path=child, before=prefix+'\n',
+                            after=f'#line {suffix_number} "{path}"\n'+suffix, inactive=without))
+            else:
+                append(dict(kind='external', text=text, without=without,
+                            include=f'#include {match[1]}{match[2]}{match[3]}',
+                            unresolved=f'{path}: {match[2]}' if match[1] == '"' else None))
+        self._recipes[path] = dict(once=once, guarded=guarded, parts=parts)
+        return self._recipes[path]
+
     def bundle(self, path, *, keep_system_includes=True):
-        """Expand dependencies once per preprocessing path, with no new guards.
+        """Bundle one published source; see bundle_many for composition rules."""
+        return self.bundle_many([path], keep_system_includes=keep_system_includes)
+
+    def bundle_many(self, paths, *, keep_system_includes=True):
+        """Bundle entries in order using one shared preprocessing/include state.
 
         Standard/unresolved directives remain by default; explicit False makes
         an include-free fragment. required_includes reports the same external
         directives in either mode. Caller-dependent conditions are not guessed.
+        dependencies excludes every requested entry, preserving the single-entry
+        API. Repeated pragma-once entries are skipped; guardless entries repeat.
         """
+        if isinstance(paths, (str, bytes)):
+            raise BundleError('bundle_many needs a nonempty sequence of published paths')
+        paths = list(paths)
+        if not paths:
+            raise BundleError('bundle_many needs at least one published path')
+        for path in paths:
+            self.checked_path(path)
+        entries = set(paths)
         dependencies, unresolved, required_includes, active = [], [], [], []
         definite, possible = set(), set()
 
@@ -319,7 +388,8 @@ class Bundler:
 
         def expand(current):
             nonlocal definite, possible
-            lines, once, guarded = self.parsed_source(current)
+            recipe = self.browser_recipe(current)
+            once, guarded = recipe['once'], recipe['guarded']
             if current in active:
                 if once or guarded:
                     return ''
@@ -337,19 +407,19 @@ class Bundler:
             result = [f'#line 1 "{current}"\n']
             frames = []
             active_branch = True
-            for line in lines:
-                directive = DIRECTIVE.match(line.visible) if line.directive else None
-                keyword = directive[1] if directive else None
+            for part in recipe['parts']:
+                if isinstance(part, str):
+                    result.append(part)
+                    continue
+                keyword = part['kind']
                 if keyword in ('if', 'ifdef', 'ifndef'):
-                    truth = constant_condition(line.visible[directive.end():]) if keyword == 'if' else None
+                    truth = part['truth']
                     frames.append(ConditionalFrame((definite.copy(), possible.copy()), active_branch,
                                                    active_branch and truth is not True, []))
                     active_branch = active_branch and truth is not False
-                    result.append(line.original if line.original.endswith('\n') else line.original+'\n')
-                    continue
-                if keyword in ('elif', 'else', 'endif'):
+                elif keyword in ('elif', 'else', 'endif'):
                     if not frames:
-                        raise BundleError(f'Unmatched #{keyword}: {current}:{line.number}')
+                        raise BundleError(f"Unmatched #{keyword}: {current}:{part['line']}")
                     frame = frames[-1]
                     if active_branch:
                         frame.outcomes.append((definite.copy(), possible.copy()))
@@ -364,65 +434,31 @@ class Bundler:
                         active_branch = frame.parent_active
                     else:
                         if frame.had_else:
-                            raise BundleError(f'Unexpected #{keyword} after #else: {current}:{line.number}')
+                            raise BundleError(f"Unexpected #{keyword} after #else: {current}:{part['line']}")
                         if keyword == 'else':
                             active_branch = frame.parent_active and frame.remaining
                             frame.remaining = False
                             frame.had_else = True
                         else:
-                            truth = constant_condition(line.visible[directive.end():])
+                            truth = part['truth']
                             active_branch = frame.parent_active and frame.remaining and truth is not False
                             if truth is True:
                                 frame.remaining = False
-                    result.append(line.original if line.original.endswith('\n') else line.original+'\n')
-                    continue
-                if line.directive and PRAGMA_ONCE.fullmatch(line.visible.rstrip('\r\n')):
-                    finish = re.search(r'once\b', line.visible).end()
-                    result.append(remove_directive(line, finish))
-                    continue
-                match = include_match(line)
-                if not match:
-                    if directive and directive[1] == 'include':
-                        operand = line.visible[directive.end():].strip()
-                        require_include('#include'+(' '+operand if operand else ''))
-                        label = f'{current}: {operand} (macro or unsupported include)'
-                        if label not in unresolved:
-                            unresolved.append(label)
-                        if not keep_system_includes:
-                            result.append(remove_directive(line, len(line.visible.rstrip())))
-                            continue
-                    result.append(line.original if line.original.endswith('\n') else line.original+'\n')
-                    continue
-                child = self.resolve_include(current, match[2], match[1] == '"')
-                if child:
-                    if match[4].strip():
-                        raise BundleError(f'Unexpected tokens after include: {current}:{line.number}')
+                elif keyword == 'local':
+                    child = part['path']
                     if child not in dependencies:
                         dependencies.append(child)
-                    if not active_branch:
-                        result.append(remove_directive(line, len(line.visible.rstrip())))
-                        continue
-                    start = line.visible.index('#')
-                    finish = match.end(3)
-                    # Keep comments before/after the directive, including a
-                    # trailing block comment that continues onto later lines.
-                    prefix = line.original[:line.offsets[start]]
-                    suffix = line.original[line.offsets[finish]:]
-                    suffix_number = line.number+line.original[:line.offsets[finish]].count('\n')
-                    if not suffix.endswith('\n'):
-                        suffix += '\n'
-                    result += [prefix+'\n', expand(child),
-                               f'#line {suffix_number} "{current}"\n', suffix]
-                else:
-                    require_include(f'#include {match[1]}{match[2]}{match[3]}')
-                    if keep_system_includes:
-                        result.append(line.original if line.original.endswith('\n') else line.original+'\n')
-                    else:
-                        result.append(remove_directive(line, len(line.visible.rstrip())))
-                    if match[1] == '"':
-                        label = f'{current}: {match[2]}'
-                        if label not in unresolved:
-                            unresolved.append(label)
+                    result += ([part['before'], expand(child), part['after']] if active_branch
+                               else [part['inactive']])
+                    continue
+                elif keyword == 'external':
+                    require_include(part['include'])
+                    label = part['unresolved']
+                    if label and label not in unresolved:
+                        unresolved.append(label)
+                    result.append(part['text'] if keep_system_includes else part['without'])
+                    continue
+                result.append(part['text'])
             if frames:
                 raise BundleError(f'Unclosed conditional directive: {current}')
             active.pop()
@@ -431,15 +467,15 @@ class Bundler:
         # Seen state is branch-local. A header first encountered under #if 0 is
         # not consumed, and exhaustive branches merge their definite includes.
         # Guardless X-macro helpers still execute on every inclusion.
-        code = expand(path)
+        code = ''.join(expand(path) for path in paths)
         if not keep_system_includes:
             code = '// Read the required standard headers before this bundle.\n'+code
-        return Bundle(code, [p for p in dependencies if p != path], unresolved, required_includes)
+        return Bundle(code, [p for p in dependencies if p not in entries], unresolved, required_includes)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('source', help='Published path, e.g. geometry/voronoi.hpp')
+    parser.add_argument('source', nargs='+', help='Published paths, e.g. geometry/voronoi.hpp geometry/circle.hpp')
     parser.add_argument('-o', '--output', type=Path)
     include_mode = parser.add_mutually_exclusive_group()
     include_mode.add_argument('--keep-system-includes', action='store_true',
@@ -449,7 +485,7 @@ def main():
     parser.set_defaults(keep_system_includes=True)
     args = parser.parse_args()
     try:
-        result = Bundler().bundle(args.source, keep_system_includes=args.keep_system_includes)
+        result = Bundler().bundle_many(args.source, keep_system_includes=args.keep_system_includes)
     except BundleError as error:
         parser.error(str(error))
     if args.output:

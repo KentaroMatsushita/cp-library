@@ -82,6 +82,9 @@
   "fraction/rational.hpp": {
     "detail": "scalar_types.html"
   },
+  "fraction/rational_base.hpp": {
+    "detail": "scalar_types.html"
+  },
   "heuristic/beam_search.hpp": {
     "detail": "beam_search.html"
   },

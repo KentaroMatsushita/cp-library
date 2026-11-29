@@ -8,7 +8,7 @@ int main() {
     cp_geometry::ConvexPolygon p({{0,0},{2,0},{2,2},{0,2}});
     return p.contains({1,1}) == cp_geometry::Location::inside ? 0 : 1;
 }</code></pre>
-<p>コンパイル例：<code>g++ -std=c++17 -O2 -iquote /path/to/cp_library main.cpp</code>。元フォルダには <code>vector</code> という作業ファイルがあるため、標準ヘッダ探索にも影響する <code>-I</code> の代わりに <code>-iquote</code> を使います。</p>
+<p>コンパイル例：<code>g++ -std=c++20 -O2 -iquote /path/to/cp_library main.cpp</code>。元フォルダには <code>vector</code> という作業ファイルがあるため、標準ヘッダ探索にも影響する <code>-I</code> の代わりに <code>-iquote</code> を使います。自動テストは C++20、新しいヘッダの互換性検査は C++17 でも実行します。</p>
 <h2>ローカル検証</h2>
 <p>ヒューリスティック探索は <code>heuristic/search.hpp</code> でまとめて使えます。ビームは履歴共有と差分apply/undo、焼きなましは差分スコアと不採用時のundoを渡します。<a href="index.html#cat-heuristic">heuristicカテゴリ</a>の各ページに使用例・メモリ・停止条件を記載しています。これらのヘッダだけならBoostやlibquadmathは不要です。</p>
 <pre><code>python3 tools/check_headers.py
@@ -20,11 +20,26 @@ python3 -m http.server 8000 --directory _site</code></pre>
 <h2>Code・Copy・Bundle</h2>
 <p><a href="https://nyaannyaan.github.io/library/geometry/circle.hpp">Nyaan's Library</a> と同じ操作で使えます。最初に表示する Code は元ファイルそのもので、右上の Copy でコピーします。Bundle を押すと公開対象の依存ファイルをまとめたコードに切り替わり、Copy でまとめてコピーできます。Unbundle で元ファイルへ戻ります。</p>
 <p>Bundle はローカルの include を依存コードへ置き換え、標準ヘッダの include は残します。pragma once の重複展開を省き、元ファイルとの対応は #line で記録します。独自の長いガードやマクロ退避処理は追加しません。Download も表示中の種類に切り替わり、行番号はコピーに含まれません。</p>
-<p>Depends on と Required by で依存関係を確認できます。幾何全体をまとめて使う場合は <code>geometry/geometry.hpp</code> の Bundle をコピーします。各 Bundle は単独で使うためのもので、同じ依存を含む Bundle を複数連結する用途には対応しません。既存スニペットが要求する型やマクロは各ページの前提条件を確認してください。</p>
+<p>複数の機能を使うときは <a href="combine.html">まとめてコピー</a> で必要なファイルにチェックして、1本のコードをCopyしてください。共通の依存は1回だけ展開します。半平面交差と有向直線列挙はプリセットから選べます。選択した組み合わせはURLにも残るため、ブックマークして再利用できます。</p>
+<p>元のテンプレートに貼る場合はライブラリだけを選びます。テンプレートもまとめて出力する場合は <code>my_template.hpp</code> を選ぶと先頭に配置します。標準ヘッダは含める設定が既定です。既存のBundleを2本つなぐと定義が重複するため、複数選択で作った1本へ置き換えてください。既存スニペットの型・マクロや同名の別実装については各ページの前提条件も確認してください。</p>
 <pre><code>python3 tools/bundle.py geometry/geometry.hpp -o bundled.cpp
+# 必要なものだけ同時にまとめる
+python3 tools/bundle.py geometry/halfplane.hpp geometry/directed_line_enumeration.hpp -o bundled.cpp
 # 標準ヘッダを別途読み込む場合だけ include を省く
 python3 tools/bundle.py geometry/geometry.hpp --no-system-includes -o pasted.cpp</code></pre>
-<p>必要なのは Python 3.10 以上と g++（C++17）、有理数には Boost 開発ヘッダ、binary128 には libquadmath です。Ubuntu では <code>sudo apt install g++ libboost-dev</code>。追加の Python パッケージや外部ジャッジへのアクセスは不要です。全体検証は GCC で行い、最初の失敗で停止して古い成功結果を破棄します。テンプレートの衝突する旧マクロは <code>test → CP_BIT_TEST</code>、<code>vv → CP_DECLARE_VEC2</code> に変更しました。</p>
+<h2>includeで開発してから提出用にまとめる</h2>
+<p>毎回貼り直さずに開発する場合は、必要なヘッダを include し、提出するときだけ main ごと展開できます。標準ヘッダは残し、共通の依存を重複させません。</p>
+<pre><code>#include "geometry/halfplane.hpp"
+#include "geometry/directed_line_enumeration.hpp"
+int main() {
+    // 普段どおり実装する
+}</code></pre>
+<pre><code>g++ -std=c++20 -O2 -iquote /path/to/cp_library a.cpp -o a
+python3 tools/bundle_submission.py a.cpp -o submission.cpp
+g++ -std=c++20 -O2 submission.cpp -o submission</code></pre>
+<p>入力の <code>a.cpp</code> は変更しません。展開できるのは公開対象のライブラリだけです。未解決のローカルincludeやマクロincludeがある場合は出力前に停止します。mainと同じパスへの上書きも拒否します。</p>
+<p>必要なのは Python 3.10 以上と g++（C++20）、任意精度有理数には Boost 開発ヘッダ、binary128 の数学関数には libquadmath です。自前の固定幅有理数 <code>fraction/rational_base.hpp</code> は Boost なしで使えます。Ubuntu では <code>sudo apt install g++ libboost-dev</code>。追加の Python パッケージや外部ジャッジへのアクセスは不要です。全体検証は GCC で行い、最初の失敗で停止して古い成功結果を破棄します。<code>CXXSTD=c++17</code> で互換性の検証もできます。テンプレートの衝突する旧マクロは <code>test → CP_BIT_TEST</code>、<code>vv → CP_DECLARE_VEC2</code> に変更しました。</p>
+<p>標準ヘッダを省く場合、<code>bits/stdc++.h</code> はquadmathやBoostを含まないことに注意してください。普通の浮動小数点の幾何にquadmathは不要です。<code>__float128</code> の数学関数を使うときだけ、貼付コードより前に <code>#include &lt;quadmath.h&gt;</code> と <code>-lquadmath</code> が必要です。</p>
 <p>固定シードのランダム比較テスト、境界ケースの回帰テスト、AddressSanitizer と UndefinedBehaviorSanitizer を実行します。ソースとテストの SHA-256 を記録し、更新後に古い結果が成功表示へ流用されないようにしています。テスト中にコードが変化した場合も失敗扱いです。</p>
 <h2>変更するとき</h2>
 <ol><li>該当コードと verify/*.test.cpp のテストを変更する。</li><li>docs/catalog.json の仕様・計算量・前提条件・利用例・テスト対象を更新する。</li><li>上記コマンドでテスト、ページ生成、リンク検証を行う。</li><li>GitHub に push する。GitHub Actions が再検証し、main の成功したビルドを GitHub Pages に配置する。</li></ol>

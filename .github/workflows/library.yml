@@ -20,14 +20,24 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
       - name: Install exact arithmetic headers
         run: sudo apt-get update -qq && sudo apt-get install -y libboost-dev
-      - name: Compile standalone headers and multiple translation units
+      - name: Compile standalone headers and multiple translation units in C++20
         run: python3 tools/check_headers.py
+      - name: Check header compatibility with C++17
+        run: CXXSTD=c++17 python3 tools/check_headers.py
       - name: Offline differential and regression tests with sanitizers
         run: python3 tools/test.py --sanitize
       - name: Check bundled submissions and include semantics
         run: python3 tools/test_bundle.py
+      - name: Compare browser and Python multi-file bundles
+        run: |
+          python3 tools/bundle_builder_cases.py --output /tmp/bundle-builder-cases.json
+          node tools/check_bundle_builder.js /tmp/bundle-builder-cases.json
       - name: Build documentation
         run: python3 tools/build_docs.py
       - name: Validate links and publication allowlist

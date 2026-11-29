@@ -10,7 +10,7 @@
 
 ## 幾何
 
-C++17、`cp_geometry` 名前空間。用途に応じて `geometry/base.hpp`（基本）、`convex.hpp`（凸多角形）、`halfplane.hpp`（半平面）、`circle.hpp`（円）、`algorithms.hpp`（最近点対等）を単独 include できます。全体は `geometry/geometry.hpp`。共通テンプレートには依存しません。
+C++20 で検証、`cp_geometry` 名前空間。用途に応じて `geometry/base.hpp`（基本）、`convex.hpp`（凸多角形）、`halfplane.hpp`（半平面）、`circle.hpp`（円）、`algorithms.hpp`（最近点対等）を単独 include できます。全体は `geometry/geometry.hpp`。共通テンプレートには依存しません。新しいヘッダは C++17 でも使用できます。
 
 ```cpp
 #include "geometry/geometry.hpp"
@@ -55,9 +55,24 @@ using F=__float128;
 cg::PointT<F> a{strtoflt128("1.000000000000000000000000000001",nullptr),0};
 ```
 
-有理数は Boost.Multiprecision の任意精度整数を使い、EPSや浮動小数点化をせず計算します。交点・多角形面積・距離の二乗・Delaunay/Voronoi/Power・半平面・有向点対列挙等は厳密です。平方根やπが必要な円の共通面積・最大内接円等は有理数入力から long double の近似値を返します。最小包含円は中心と半径の二乗なら厳密に返せます。O記号は算術・比較回数で、整数のビット長のコストが加わります。
+有理数の演算は自前の `cp_arithmetic::RationalT<Integer>` です。`fraction/rational_base.hpp` の `Rational64`・`Rational128` は標準ヘッダだけで使えます。`fraction/rational.hpp` の `Rational` は整数部分に Boost の `cpp_int` を使う任意精度版で、従来の `cg::Rational` もこの型です。Boost の有理数型は使いません。
 
-`__float128` は計算と戻り値を binary128 のまま保ちます。GCC と libquadmath を使い、`g++ -std=c++17 -O2 main.cpp -lquadmath` でコンパイルします。通常の許容幅は1e-30。有理数には Boost 開発ヘッダが必要です（Ubuntu: `sudo apt install libboost-dev`）。テンプレートの衝突マクロは `test` → `CP_BIT_TEST`、`vv` → `CP_DECLARE_VEC2` へ変更しました。
+```cpp
+#include "fraction/rational_base.hpp"
+#include "geometry/halfplane.hpp"
+using Q=cp_arithmetic::Rational128; // RationalT<__int128>
+using P=cp_geometry::PointT<Q>;
+Q x(1,3), y(2,7);
+Q z=x+y; // 13/21
+std::vector<cp_geometry::HalfPlaneT<Q>> h{{1,0,0},{-1,0,0}};
+auto state=cp_geometry::half_plane_feasible(h);
+```
+
+固定幅版は既約化・約分で中間値を抑え、収まらない演算は `std::overflow_error`、0除算は `std::domain_error` にします。最終値が収まっても中間値が超える場合は例外になるため、大きな厳密計算には任意精度版を使ってください。整数型を差し替える場合は `RationalT<自分の整数型>` も使えます。型に必要な演算は有理数の説明ページに記載しています。
+
+交点・多角形面積・距離の二乗・Delaunay/Voronoi/Power・半平面・有向点対列挙等は有理数のまま厳密に計算します。平方根やπが必要な円の共通面積・最大内接円等は有理数入力から long double の近似値を返します。最小包含円は中心と半径の二乗なら厳密に返せます。O記号は算術・比較回数で、整数のビット長のコストが加わります。
+
+`__float128` は計算と戻り値を binary128 のまま保ちます。GCC と libquadmath を使い、`g++ -std=c++20 -O2 main.cpp -lquadmath` でコンパイルします。通常の許容幅は1e-30。任意精度版には Boost 開発ヘッダが必要です（Ubuntu: `sudo apt install libboost-dev`）。テンプレートの衝突マクロは `test` → `CP_BIT_TEST`、`vv` → `CP_DECLARE_VEC2` へ変更しました。
 
 ## Voronoi / Delaunay
 
@@ -106,6 +121,8 @@ auto beam=cp_search::beam_search<int,int>(state,{100,20},
 
 各ソースページは Code を最初に表示し、右上の Copy で元ファイルをそのままコピーできます。Bundle で依存ファイルを展開したコードへ切り替え、まとめて Copy できます。Unbundle で元へ戻ります。標準ヘッダの include は残し、pragma once による重複を省きます。独自の長いガードやマクロ退避処理は追加しません。行番号・色分け表示、Depends on / Required by、表示中のコードの Download も利用できます。
 
+複数の機能は[まとめてコピー](https://kentaromatsushita.github.io/cp-library/combine.html)で選択してください。共通の依存を一度だけ展開した1本を出力します。半平面交差＋有向直線列挙のプリセット、検索、選択URLの共有、Copy/Download、標準ヘッダの有無に対応しています。
+
 追加の自己完結した C++17 ヘッダ:
 
 - `data_structure/kd_tree.hpp`: 最近点・k 近傍・閉矩形内の列挙と個数・閉円板検索。`cp_spatial::KDTree2D`、元の入力 ID を保持。
@@ -113,7 +130,7 @@ auto beam=cp_search::beam_search<int,int>(state,{100,20},
 - `geometry/maximum_inscribed_circle.hpp`: 凸多角形 O(N log N + IN) と一般単純多角形の最大内接円。円板全体を内部に収め、半径の絶対誤差と探索上限を指定。`upper_bound` と `converged` で終了状態を確認できます。
 - `geometry/directed_line_enumeration.hpp`: 全 N(N−1) 有向ペアと厳密に左側の点数を `callback(i,j,left_count)` で走査。通常版 `for_each_directed_line` と点数昇順版 `for_each_directed_line_by_left_count` は O(N²) 時間・O(N²) 追加メモリ。省メモリ版 `for_each_directed_line_low_memory` は O(N² log N) 時間・O(N) 追加メモリ。共線点は除外し、重複座標は例外。整数型の点なら signed/unsigned64 全範囲を厳密に判定します（GCC/Clang）。
 
-必要環境は Python 3.10+ と GCC/Clang の C++17。追加の Python パッケージや外部ジャッジ接続は不要です。一部の既存 SIMD ライブラリのテストには AVX2/BMI2/POPCNT が必要です。
+必要環境は Python 3.10+ と GCC の C++20。テストとBundleのコンパイルは既定で `-std=c++20`、新しいヘッダは C++17 でも検証します。追加の Python パッケージや外部ジャッジ接続は不要です。一部の既存 SIMD ライブラリのテストには AVX2/BMI2/POPCNT が必要です。
 
 ```sh
 python3 tools/check_headers.py
@@ -124,7 +141,23 @@ python3 tools/check_docs.py
 python3 -m http.server 8000 --directory _site
 ```
 
-ローカルで依存をまとめる場合は `python3 tools/bundle.py geometry/geometry.hpp -o bundled.cpp`。標準ヘッダを別途用意して include を省きたい場合だけ `--no-system-includes` を付けます。各 Bundle は単独で使い、幾何全体は umbrella の `geometry/geometry.hpp` を Bundle してください。既存スニペットの型やマクロは各ページの前提条件に従って用意します。
+ローカルでも `python3 tools/bundle.py geometry/halfplane.hpp geometry/directed_line_enumeration.hpp -o bundled.cpp` のように複数指定できます。幾何全体なら `geometry/geometry.hpp`。標準ヘッダを先に読み込む場合だけ `--no-system-includes` を付けます。個別に作ったBundleを複数連結せず、同時に必要なものを1回でまとめてください。普通の浮動小数点の幾何にquadmathは不要で、`__float128` の数学関数を使う場合は貼付前の `quadmath.h` と `-lquadmath` が必要です。
+
+普段は必要なヘッダを `#include` して開発し、提出時に main ごと展開する方法も使えます。
+
+```cpp
+#include "geometry/halfplane.hpp"
+#include "geometry/directed_line_enumeration.hpp"
+// あとは普段どおり main を書く
+```
+
+```sh
+g++ -std=c++20 -O2 -iquote /path/to/cp_library a.cpp -o a
+python3 tools/bundle_submission.py a.cpp -o submission.cpp
+g++ -std=c++20 -O2 submission.cpp -o submission
+```
+
+`a.cpp` は変更せず、ライブラリの依存も含めた提出用ファイルを生成します。公開対象外のローカルincludeや未解決のincludeがある場合は、出力する前に停止します。
 
 テストは素朴解とのランダム比較、境界ケースの回帰、AddressSanitizer/UndefinedBehaviorSanitizer を使います。全 API の網羅検証ではなく、各ページに対象のテストを表示します。説明があることとテスト成功は別の状態です。未実装・未完成の既存ファイルも、その状態を明記して残しています。
 

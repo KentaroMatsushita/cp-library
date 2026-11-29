@@ -1,34 +1,37 @@
 #pragma once
+#include "rational_base.hpp"
 #include "../geometry/scalar.hpp"
 #include <boost/multiprecision/cpp_int.hpp>
 #include <boost/multiprecision/cpp_bin_float.hpp>
-#if defined(__SIZEOF_FLOAT128__) && __has_include(<quadmath.h>)
+#if defined(__SIZEOF_FLOAT128__) && defined(QUADMATH_H)
 #include <boost/multiprecision/float128.hpp>
 #endif
 
 namespace cp_arithmetic {
-// Arbitrary-precision integer numerator and denominator, without float conversion.
-using Rational = boost::multiprecision::number<
-    boost::multiprecision::cpp_rational_backend, boost::multiprecision::et_off>;
-} // namespace cp_arithmetic
+// Only the integer storage comes from Boost. All rational arithmetic is shared
+// with the Boost-free Rational64/Rational128 implementation in rational_base.hpp.
+using Rational=RationalT<boost::multiprecision::cpp_int>;
 
-namespace cp_geometry {
-// Use a wide exponent range before rounding to the requested floating type.
-// Converting numerator/denominator separately could turn a finite ratio into inf/inf.
-template<class To> struct ScalarCast<To,cp_arithmetic::Rational> {
-    static To cast(const cp_arithmetic::Rational& value) {
-        if constexpr (!is_floating_v<To>) return static_cast<To>(value);
-        else {
-            using Binary=boost::multiprecision::number<boost::multiprecision::cpp_bin_float<
-                ScalarTraits<To>::digits+16,boost::multiprecision::digit_base_2>>;
-            const Binary wide(value);
-#if defined(__SIZEOF_FLOAT128__) && __has_include(<quadmath.h>)
-            if constexpr (std::is_same_v<To,Float128>)
-                return boost::multiprecision::float128(wide).backend().value();
-            else
+namespace rational_detail {
+template<class Floating> struct FloatingCast<Floating,boost::multiprecision::cpp_int> {
+    static Floating cast(const boost::multiprecision::cpp_int& numerator,
+                         const boost::multiprecision::cpp_int& denominator) {
+        // A wide exponent prevents inf/inf for large but comparable integers.
+        using Binary=boost::multiprecision::number<boost::multiprecision::cpp_bin_float<
+            cp_geometry::ScalarTraits<Floating>::digits+16,boost::multiprecision::digit_base_2>>;
+        const Binary quotient=Binary(numerator)/Binary(denominator);
+#if defined(__SIZEOF_FLOAT128__)
+        if constexpr (std::is_same_v<Floating,cp_geometry::Float128>) {
+#if defined(QUADMATH_H) && defined(BOOST_MP_FLOAT128_HPP)
+            return boost::multiprecision::float128(quotient).backend().value();
+#else
+            static_assert(!std::is_same_v<Floating,cp_geometry::Float128>,
+                "Include <quadmath.h> and <boost/multiprecision/float128.hpp> before this code to convert to __float128");
 #endif
-                return wide.template convert_to<To>();
-        }
+        } else
+#endif
+            return quotient.template convert_to<Floating>();
     }
 };
-} // namespace cp_geometry
+} // namespace rational_detail
+} // namespace cp_arithmetic

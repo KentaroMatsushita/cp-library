@@ -191,6 +191,15 @@
     "fraction/rational.hpp",
     "my_template.hpp"
   ],
+  "verify/rational_type.test.cpp": [
+    "fraction/rational_base.hpp",
+    "fraction/rational.hpp",
+    "geometry/base.hpp",
+    "geometry/halfplane.hpp"
+  ],
+  "verify/scalar.test.cpp": [
+    "geometry/scalar.hpp"
+  ],
   "verify/beam_search.test.cpp": [
     "heuristic/beam_search.hpp"
   ],

@@ -38,7 +38,7 @@ report=json.loads(report_path.read_text()) if report_path.exists() else {}
 current=report.get('passed') and report.get('fingerprint')==fingerprint()
 e=html.escape
 asset_versions={name: hashlib.sha256((ROOT/'docs/assets'/name).read_bytes()).hexdigest()[:12]
-                for name in ('style.css','main.js')}
+                for name in ('style.css','main.js','bundle.js')}
 def slug(path):
     return re.sub(r'[^A-Za-z0-9_-]', '_', path)+'-'+hashlib.sha256(path.encode()).hexdigest()[:8]+'.html'
 
@@ -65,19 +65,21 @@ def status(path):
     if tests: return 'テスト結果なし／更新後未実行', 'pending'
     return '説明あり・未テスト', 'pending'
 
-def layout(title,body,prefix=''):
+def layout(title,body,prefix='',builder=False):
+    extra=f'<script src="{prefix}assets/bundle.js?v={asset_versions["bundle.js"]}" defer></script>' if builder else ''
     return f'''<!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)} · cp_library</title>
 <link rel="stylesheet" href="{prefix}assets/style.css?v={asset_versions['style.css']}"></head><body>
-<header><a class="brand" href="{prefix}index.html">cp<span>_</span>library</a><nav><a href="{prefix}index.html">ライブラリ一覧</a><a href="{prefix}guide.html">使い方・検証</a><a href="https://github.com/KentaroMatsushita/cp-library">GitHub ↗</a></nav></header>
+<header><a class="brand" href="{prefix}index.html">cp<span>_</span>library</a><nav><a href="{prefix}index.html">ライブラリ一覧</a><a href="{prefix}combine.html">まとめてコピー</a><a href="{prefix}guide.html">使い方・検証</a><a href="https://github.com/KentaroMatsushita/cp-library">GitHub ↗</a></nav></header>
 <main>{body}</main><footer>cp_library</footer>
-<script src="{prefix}assets/main.js?v={asset_versions['main.js']}" defer></script></body></html>'''
+<script src="{prefix}assets/main.js?v={asset_versions['main.js']}" defer></script>{extra}</body></html>'''
 
 groups={}
 for path in files: groups.setdefault(path.split('/')[0] if '/' in path else 'template',[]).append(path)
 verified=sum(status(p)[1]=='passed' for p in files)
 body=f'''<h1>cp_library</h1>
 <p>競技プログラミング用の C++ ライブラリ。</p>
+<p><a href="combine.html">複数のファイルを選んで、依存込みでまとめてコピー</a></p>
 <section class="catalog"><aside><h2>カテゴリ</h2>{''.join(f'<a href="#cat-{e(k)}">{e(k)} <span>{len(v)}</span></a>' for k,v in groups.items())}</aside><div>
 <label class="search">ライブラリを探す<input id="search" type="search" placeholder="名前・用途・ファイル名で検索" autocomplete="off"></label>
 <label class="filter"><input id="documented" type="checkbox"> 現在のテストで確認したものだけ表示</label>
@@ -102,6 +104,7 @@ for path in files:
     body=f'<p class="breadcrumb"><a href="../index.html">ライブラリ</a> / {e(path.split("/")[0])}</p><article><h1>{e(path)}</h1><p class="source-title">{e(title)} <span class="badge {cls}">{e(label)}</span></p>'
     include=f'#include "{path}"'
     body+=f'<ul class="source-meta"><li><a href="https://github.com/KentaroMatsushita/cp-library/blob/main/{quote(path)}">View this file on GitHub</a></li><li>Include: <code>{e(include)}</code></li></ul>'
+    body+=f'<p><a href="../combine.html?file={quote(path)}">他のファイルとまとめてコピー</a></p>'
     if path.startswith('geometry/') or path=='data_structure/kd_tree.hpp':
         body+='<p>座標型を選べます：<a href="../guide.html#geometry-scalars">有理数・long double・__float128 の使い方</a>。</p>'
     if item:
@@ -153,6 +156,30 @@ for path in SUPPORT_FILES:
 for test in sorted((ROOT/'verify').glob('*.test.cpp')):
     body=f'<article><h1>{e(test.name)}</h1><p>公開テストの実装。固定シードで再現可能な検証を行います。</p><pre><code>{e(test.read_text())}</code></pre></article>'
     (out/'tests'/(test.name+'.html')).write_text(layout(test.name,body,'../'),encoding='utf-8')
+data={'version':1,'entries':[{'path':path,'title':metadata.get(path,{}).get('title',Path(path).stem)} for path in files],
+      'files':{path:bundler.browser_recipe(path) for path in sorted(set(files)|set(SUPPORT_FILES))
+               if Path(path).suffix in ('.cpp','.hpp','.h') or Path(path).name in ('maxflow','internal_queue')}}
+data_text=json.dumps(data,ensure_ascii=False,separators=(',',':'))
+(out/'bundle-data.json').write_text(data_text,encoding='utf-8')
+data_hash=hashlib.sha256(data_text.encode()).hexdigest()[:12]
+builder_body=f'''<article><h1>まとめてコピー</h1>
+<p>使うファイルを選ぶと、共通の依存を一度だけ含むコードにまとめます。生成したコードを1本だけ貼り付けてください。</p>
+<section id="bundle-builder" data-bundle-builder data-index="bundle-data.json?v={data_hash}">
+<div class="bundle-output-actions"><button type="button" id="bundle-copy" data-copy="combined-source" disabled>Copy</button>
+<a id="bundle-download" class="bundle-download" download="cp-library-bundle.hpp" aria-disabled="true">Download</a><span id="bundle-summary"></span></div>
+<p id="bundle-message" class="code-status" role="status" aria-live="polite">読み込み中...</p>
+<div class="bundle-picker"><div><label class="search" for="bundle-search">ファイルを探す</label>
+<input id="bundle-search" class="bundle-search" type="search" placeholder="名前・用途・ファイル名" autocomplete="off">
+<ul id="bundle-files" class="bundle-files" aria-label="ライブラリの選択"></ul></div>
+<div><h2>選択中</h2><ol id="bundle-selected" class="bundle-selected"></ol>
+<div class="bundle-tools"><button type="button" id="bundle-preset">半平面＋有向直線</button><button type="button" id="bundle-clear">選択を解除</button></div>
+<label class="bundle-include-option"><input id="bundle-includes" type="checkbox" checked> 標準ヘッダを含める</label>
+<p class="notice">標準ヘッダを省く場合は必要なヘッダを先に読み込んでください。__float128 の数学関数には quadmath.h が必要です。</p>
+<details id="bundle-required" hidden><summary>先に読み込むヘッダ</summary><pre id="bundle-required-code"></pre></details>
+</div></div>
+<h2>Code</h2><pre><code id="combined-source"></code></pre></section></article>'''
+(out/'combine.html').write_text(layout('まとめてコピー',builder_body,builder=True),encoding='utf-8')
+
 guide=(ROOT/'docs/guide.html').read_text()+(ROOT/'docs/scalar_types.html').read_text()
 report_text=f'現在のソースに一致するテスト成功結果があります。実行時刻: {report.get("completed_at","")}' if current else '現在のソースに一致するテスト結果がありません。テストを実行すると表示が更新されます。'
 (out/'guide.html').write_text(layout('使い方・検証',f'<article><h1>使い方・検証</h1><p class="notice">{e(report_text)}</p>{guide}</article>'),encoding='utf-8')

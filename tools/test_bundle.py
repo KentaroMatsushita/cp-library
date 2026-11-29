@@ -60,20 +60,22 @@ def require_clean_bundle(result, label):
 
 def modes(bundler, source):
     """Keep reporting and dependencies identical while changing include emission."""
-    default = bundler.bundle(source)
-    explicit_default = bundler.bundle(source, keep_system_includes=True)
-    include_free = bundler.bundle(source, keep_system_includes=False)
+    compose = bundler.bundle if isinstance(source, str) else bundler.bundle_many
+    label = source if isinstance(source, str) else ', '.join(source)
+    default = compose(source)
+    explicit_default = compose(source, keep_system_includes=True)
+    include_free = compose(source, keep_system_includes=False)
     require(default.code == explicit_default.code,
-            source + ': the default mode did not retain external headers')
-    require_clean_bundle(default, source)
-    require_clean_bundle(include_free, source)
-    require_include_free(include_free, source)
+            label + ': the default mode did not retain external headers')
+    require_clean_bundle(default, label)
+    require_clean_bundle(include_free, label)
+    require_include_free(include_free, label)
     require(default.required_includes == include_free.required_includes,
-            source + ': mode changed required includes')
+            label + ': mode changed required includes')
     require(default.dependencies == include_free.dependencies,
-            source + ': mode changed local dependencies')
+            label + ': mode changed local dependencies')
     require(default.unresolved == include_free.unresolved,
-            source + ': mode changed unresolved reporting')
+            label + ': mode changed unresolved reporting')
     headers=CALLER_HEADERS
     for include in include_free.required_includes:
         if '<boost/' in include or '<quadmath.h>' in include:
@@ -81,13 +83,16 @@ def modes(bundler, source):
     return (('standard', default, ''), ('include_free', include_free, headers))
 
 
-def compile_run(directory, name, code, input_text=''):
+def compile_run(directory, name, code, input_text='', *, quadmath=True):
     source = directory / (name+'.cpp')
     binary = directory / name
     source.write_text(code, encoding='utf-8')
     # No include path to the repository: flattened local dependencies must stand alone.
-    subprocess.run([os.environ.get('CXX', 'g++'), '-std=c++17', '-O1', '-w',
-                    str(source), '-o', str(binary), '-lquadmath'], check=True, timeout=120)
+    command = [os.environ.get('CXX', 'g++'), '-std='+os.environ.get('CXXSTD','c++20'), '-O1', '-w',
+               str(source), '-o', str(binary)]
+    if quadmath:
+        command.append('-lquadmath')
+    subprocess.run(command, check=True, timeout=120)
     subprocess.run([str(binary)], input=input_text, text=True, check=True, timeout=30)
 
 
@@ -165,6 +170,10 @@ def fixtures(directory):
         'system_eof.hpp': '#pragma once\n#include <vector> // system EOF comment',
         'private_eof.hpp': '#include "secret.hpp" // private EOF comment',
         'macro_eof.hpp': '#define HEADER "secret.hpp"\n#include HEADER // macro EOF comment',
+        'partial.hpp': '#if USE_FIRST\n#include "once.hpp"\n#endif\n',
+        'partial_guarded.hpp': '#if USE_FIRST\n#include "first.hpp"\n#endif\n',
+        'define_first.hpp': '#define ITEM(value) constexpr int first=value;\n',
+        'define_second.hpp': '#undef ITEM\n#define ITEM(value) constexpr int second=value;\n',
     }
     for name, content in files.items():
         (root/name).write_text(content, encoding='utf-8')
@@ -225,6 +234,42 @@ def fixtures(directory):
     compile_run(directory, 'private_removed', CALLER_HEADERS+
                 bundler.bundle('private.cpp', keep_system_includes=False).code)
     expect_error(lambda: bundler.bundle('secret.hpp'), 'Not a published source')
+    expect_error(lambda: bundler.bundle_many(['once.hpp', 'secret.hpp']), 'Not a published source')
+    expect_error(lambda: bundler.bundle_many([]), 'at least one')
+    expect_error(lambda: bundler.bundle_many('once.hpp'), 'sequence')
+    multi_cases = (
+        (['diamond.hpp', 'once.hpp', 'beta.hpp', 'diamond.hpp'],
+         'int main(){return answer()!=42 || alpha!=7 || beta!=7;}\n'),
+        (['once.hpp', 'diamond.hpp'], 'int main(){return answer()!=42 || alpha!=7;}\n'),
+        (['define_first.hpp', 'repeat.hpp', 'define_second.hpp', 'repeat.hpp'],
+         'int main(){return first+second!=14;}\n'),
+        (['system_eof.hpp', 'once.hpp'], 'int main(){std::vector<int> v;return answer()!=42 || !v.empty();}\n'),
+    )
+    for index, (entries, main) in enumerate(multi_cases):
+        for mode, result, prelude in modes(bundler, entries):
+            require(not set(entries).intersection(result.dependencies), 'Selected roots reported as dependencies')
+            if index == 0:
+                require(result.dependencies == ['alpha.hpp'], 'Multi-entry dependency order/roots changed')
+                require(result.code.count('inline int answer()') == 1, 'Shared dependency was expanded twice')
+            if index == 2:
+                require(result.code.count('ITEM(7)') == 2, 'Guardless root was incorrectly deduplicated')
+            compile_run(directory, 'multi_'+str(index)+'_'+mode, prelude+result.code+main)
+    for keep in (True, False):
+        expect_error(lambda: bundler.bundle_many(['partial.hpp', 'once.hpp'], keep_system_includes=keep),
+                     'Conditional pragma-once')
+        for entries, main in ((['once.hpp', 'partial.hpp'], 'int main(){return answer()!=42;}\n'),
+                              (['partial_guarded.hpp', 'first.hpp'], 'int main(){return first()+second()!=42;}\n'),
+                              (['conditional_branches.cpp', 'once.hpp'], '')):
+            result = bundler.bundle_many(entries, keep_system_includes=keep)
+            for feature in (0, 1):
+                compile_run(directory, 'multi_conditional_'+str(len(main))+'_'+str(keep)+'_'+str(feature),
+                            '#define USE_FIRST '+str(feature)+'\n'+result.code+main)
+        repeated = bundler.bundle_many(['private_eof.hpp', 'private_eof.hpp'], keep_system_includes=keep)
+        require(repeated.required_includes == ['#include "secret.hpp"'], 'Repeated external include metadata')
+        require(len(repeated.unresolved) == 1 and private_text not in repeated.code,
+                'Repeated unresolved metadata/privacy changed')
+        require(bundler.bundle('once.hpp', keep_system_includes=keep) ==
+                bundler.bundle_many(['once.hpp'], keep_system_includes=keep), 'Single-entry API changed')
     for name in ('macro', 'macro_system', 'macro_comments'):
         for mode, macro, prelude in modes(bundler, name+'.cpp'):
             require(macro.unresolved and '(macro or unsupported include)' in macro.unresolved[0],
@@ -384,38 +429,198 @@ int main() {
         pasted_program = raw_template+'\n'+prelude+result.code+'\n'+entry_body
         compile_run(directory, 'single_bundle_after_raw_template_'+mode, pasted_program, '7\n')
 
+    # Multiple selected roots share preprocessing state. The ordinary floating
+    # include-free workflow must need neither quadmath.h nor a quadmath link.
+    selected = ['geometry/halfplane.hpp', 'geometry/directed_line_enumeration.hpp']
+    ordinary_body = '''using namespace cp_geometry;
+int main() {
+    const std::vector<HalfPlane> constraints{{1,0,2},{-1,0,0},{0,1,3},{0,-1,0}};
+    const auto region=half_plane_intersection(constraints);
+    assert(region.kind==RegionKind::POLYGON && polygon_area(region.polygon)==6);
+    const std::vector<Point> points{{0,0},{1,0},{0,1}};
+    std::size_t count=0,sum=0;
+    for_each_directed_line(points,[&](std::size_t,std::size_t,std::size_t left){++count;sum+=left;});
+    assert(count==6 && sum==3);
+}
+'''
+    for keep in (True, False):
+        result = bundler.bundle_many(selected, keep_system_includes=keep)
+        require(not result.unresolved, 'Multiple real roots: '+str(result.unresolved))
+        require(result.code.count('#line 1 "geometry/base.hpp"\n') == 1,
+                'Overlapping roots expanded base twice')
+        prefix = '#include <cassert>\n' if keep else '#include <bits/stdc++.h>\n'
+        compile_run(directory, 'multi_normal_'+str(keep), prefix+result.code+ordinary_body,
+                    quadmath=False)
+        compile_run(directory, 'multi_after_raw_template_'+str(keep),
+                    raw_template+'\n'+result.code+ordinary_body, quadmath=False)
+        combined = bundler.bundle_many(['my_template.hpp', *selected], keep_system_includes=keep)
+        compile_run(directory, 'multi_with_template_root_'+str(keep),
+                    ('' if keep else CALLER_HEADERS)+combined.code+ordinary_body, quadmath=False)
+
+    fixed_rationals(directory, bundler, raw_template)
+
     # Every published source must at least generate without an unsupported
     # pragma/cycle error. Some legacy snippets intentionally remain unbuildable.
     for name in sources():
         modes(bundler, name)
 
 
+def fixed_rationals(directory, bundler, raw_template):
+    """Fixed integer backends compose with geometry without Boost or quadmath."""
+    entries = ['fraction/rational_base.hpp', 'geometry/halfplane.hpp',
+               'geometry/directed_line_enumeration.hpp']
+    body = '''using namespace cp_geometry;
+template<class Q> void check_fixed_rational() {
+    using P=PointT<Q>;
+    using H=HalfPlaneT<Q>;
+    const std::vector<H> rectangle{{1,0,Q(1,3)},{-1,0,0},{0,1,Q(1,7)},{0,-1,0}};
+    const auto region=half_plane_intersection(rectangle);
+    static_assert(std::is_same_v<decltype(polygon_area(region.polygon)),Q>);
+    assert(region.kind==RegionKind::POLYGON && polygon_area(region.polygon)==Q(1,21));
+    assert(half_plane_feasible(rectangle)==HalfPlaneFeasibility::POSITIVE_AREA);
+    assert(half_plane_feasible(std::vector<H>{{1,0,Q(1,3)},{-1,0,Q(-1,3)}})
+           ==HalfPlaneFeasibility::DEGENERATE);
+    assert(half_plane_feasible(std::vector<H>{{1,0,0},{-1,0,Q(-1,3)}})
+           ==HalfPlaneFeasibility::EMPTY);
+    const std::vector<P> points{{0,0},{Q(1,3),0},{0,Q(1,7)}};
+    std::size_t count=0,sum=0;
+    for_each_directed_line(points,[&](std::size_t from,std::size_t to,std::size_t left) {
+        std::size_t expected=0;
+        for(const auto& point:points) expected+=cross(points[to]-points[from],point-points[from])>0;
+        assert(left==expected); ++count; sum+=left;
+    });
+    assert(count==6 && sum==3);
+    const auto triangulation=delaunay_triangulation(points);
+    assert(triangulation.triangles.size()==1 && triangulation.edges.size()==3);
+}
+int main() {
+    check_fixed_rational<cp_arithmetic::Rational64>();
+    check_fixed_rational<cp_arithmetic::RationalT<int>>();
+#if defined(__SIZEOF_INT128__)
+    check_fixed_rational<cp_arithmetic::Rational128>();
+#endif
+#ifdef INT
+    INT(value); assert(value==7);
+#endif
+}
+'''
+    for keep in (True, False):
+        result = bundler.bundle_many(entries, keep_system_includes=keep)
+        require(not result.unresolved, 'Fixed rational composition has unresolved includes')
+        require(not any('<boost/' in include for include in result.required_includes),
+                'Fixed rational composition depends on Boost')
+        require(result.code.count('#line 1 "fraction/rational_base.hpp"\n') == 1,
+                'Fixed rational source was expanded more than once')
+        for template in (False, True):
+            prefix = raw_template+'\n' if template else '#include <bits/stdc++.h>\n'
+            compile_run(directory, 'fixed_rational_'+str(keep)+'_'+str(template),
+                        prefix+result.code+body, '7\n', quadmath=False)
+
+
 def command_line(directory):
     """The CLI defaults to a standard-header bundle; include-free is explicit."""
     bundler = Bundler()
-    for keep in (True, False):
-        command = [sys.executable, str(ROOT/'tools/bundle.py'), 'geometry/base.hpp']
-        if not keep:
-            command.append('--no-system-includes')
-        completed = subprocess.run(command, text=True, capture_output=True, check=True,
-                                   timeout=120)
-        expected = bundler.bundle('geometry/base.hpp', keep_system_includes=keep)
-        require(completed.stdout == expected.code, 'CLI and API bundle modes differ')
-        if keep:
-            require(include_directives(completed.stdout), 'CLI default removed standard includes')
-        else:
-            require_include_free(expected, 'CLI include-free mode')
-        require_clean_bundle(expected, 'CLI bundle')
-        output = directory/('cli_retained.hpp' if keep else 'cli_pasted.hpp')
-        file_command = command+['--output', str(output)]
-        subprocess.run(file_command, text=True, capture_output=True, check=True, timeout=120)
-        require(output.read_text(encoding='utf-8') == expected.code,
-                'CLI output file differs from stdout/API mode')
+    for entries in (['geometry/base.hpp'],
+                    ['geometry/halfplane.hpp', 'geometry/directed_line_enumeration.hpp'],
+                    ['geometry/halfplane.hpp', 'geometry/base.hpp', 'geometry/halfplane.hpp']):
+        for keep in (True, False):
+            command = [sys.executable, str(ROOT/'tools/bundle.py'), *entries]
+            if not keep:
+                command.append('--no-system-includes')
+            completed = subprocess.run(command, text=True, capture_output=True, check=True,
+                                       timeout=120)
+            expected = bundler.bundle_many(entries, keep_system_includes=keep)
+            require(completed.stdout == expected.code, 'CLI and API bundle modes differ')
+            if keep:
+                require(include_directives(completed.stdout), 'CLI default removed standard includes')
+            else:
+                require_include_free(expected, 'CLI include-free mode')
+            require_clean_bundle(expected, 'CLI bundle')
+            output = directory/('cli_retained.hpp' if keep else 'cli_pasted.hpp')
+            file_command = command+['--output', str(output)]
+            subprocess.run(file_command, text=True, capture_output=True, check=True, timeout=120)
+            require(output.read_text(encoding='utf-8') == expected.code,
+                    'CLI output file differs from stdout/API mode')
     explicit = subprocess.run(
         [sys.executable, str(ROOT/'tools/bundle.py'), 'geometry/base.hpp', '--keep-system-includes'],
         text=True, capture_output=True, check=True, timeout=120)
     require(explicit.stdout == bundler.bundle('geometry/base.hpp').code,
             'The explicit compatibility flag differs from the new default')
+
+
+def submissions(directory):
+    """Explicit private mains stay local; only allowlisted dependencies expand."""
+    from bundle_submission import SubmissionBundler
+    private = directory/'private-main'
+    private.mkdir()
+    main_path = private/'a.cpp'
+    source_paths = sources()
+    body = '''using namespace cp_geometry;
+int main() {
+    const std::vector<HalfPlane> constraints{{1,0,2},{-1,0,0},{0,1,3},{0,-1,0}};
+    const auto region=half_plane_intersection(constraints);
+    assert(region.kind==RegionKind::POLYGON && polygon_area(region.polygon)==6);
+    std::size_t count=0,sum=0;
+    for_each_directed_line(std::vector<Point>{{0,0},{1,0},{0,1}},
+        [&](std::size_t,std::size_t,std::size_t left){++count;sum+=left;});
+    assert(count==6 && sum==3);
+}
+'''
+    for template in (False, True):
+        original = ('#include "my_template.hpp"\n' if template else '#include <cassert>\n')
+        original += '#include "geometry/halfplane.hpp"\n#include "geometry/directed_line_enumeration.hpp"\n'+body
+        main_path.write_text(original, encoding='utf-8')
+        expected = SubmissionBundler(main_path).submission()
+        command = [sys.executable, str(ROOT/'tools/bundle_submission.py'), str(main_path)]
+        completed = subprocess.run(command, cwd=private, text=True, capture_output=True,
+                                   check=True, timeout=120)
+        require(completed.stdout == expected.code, 'Submission stdout/API differ')
+        require_clean_bundle(expected, 'Private submission main')
+        require(expected.code.count('#line 1 "geometry/base.hpp"\n') == 1,
+                'Submission main duplicated shared dependencies')
+        require(str(main_path) not in expected.code, 'Submission exposed its absolute private path')
+        output = private/'submission.cpp'
+        subprocess.run(command+['-o', str(output)], cwd=private, text=True,
+                       capture_output=True, check=True, timeout=120)
+        require(output.read_text(encoding='utf-8') == completed.stdout,
+                'Submission output file differs from stdout')
+        compile_run(directory, 'submission_'+str(template), completed.stdout, quadmath=False)
+        require(main_path.read_text(encoding='utf-8') == original, 'Submission changed the private main')
+        rejected = subprocess.run(command+['-o', str(main_path)], text=True,
+                                  capture_output=True, timeout=120)
+        require(rejected.returncode and 'Output must differ' in rejected.stderr,
+                'Submission overwrote its input main')
+        require(main_path.read_text(encoding='utf-8') == original, 'Same-path rejection changed input')
+    alias = private/'main-hardlink.cpp'
+    try:
+        os.link(main_path, alias)
+    except (NotImplementedError, OSError):
+        pass
+    else:
+        rejected = subprocess.run(command+['-o', str(alias)], text=True,
+                                  capture_output=True, timeout=120)
+        require(rejected.returncode and 'Output must differ' in rejected.stderr,
+                'Submission overwrote its input through a hard link')
+        require(main_path.read_text(encoding='utf-8') == original, 'Hard-link rejection changed input')
+
+    secret = 'PRIVATE_SUBMISSION_SENTINEL_502871'
+    (private/'secret.hpp').write_text(secret, encoding='utf-8')
+    main_path.write_text('#include "secret.hpp"\nint main(){}\n', encoding='utf-8')
+    expect_error(lambda: SubmissionBundler(main_path).submission(), 'Unresolved local includes')
+    blocked_output = private/'blocked.cpp'
+    rejected = subprocess.run(command+['-o', str(blocked_output)], text=True,
+                              capture_output=True, timeout=120)
+    require(rejected.returncode and not rejected.stdout and not blocked_output.exists(),
+            'Unknown private include produced a submission')
+    blocked_output.write_text('KEEP_EXISTING_OUTPUT', encoding='utf-8')
+    rejected = subprocess.run(command+['-o', str(blocked_output)], text=True,
+                              capture_output=True, timeout=120)
+    require(rejected.returncode and blocked_output.read_text(encoding='utf-8') == 'KEEP_EXISTING_OUTPUT',
+            'Unknown private include changed existing output')
+    require(secret not in rejected.stdout+rejected.stderr, 'Private include content leaked')
+    require(sources() == source_paths and SubmissionBundler.ENTRY not in Bundler().allowed,
+            'Private main expanded the site publication boundary')
+    expect_error(lambda: Bundler().bundle(SubmissionBundler.ENTRY), 'Not a published source')
 
 
 def main():
@@ -424,8 +629,10 @@ def main():
         fixtures(directory)
         real_library(directory)
         command_line(directory)
-    print('Bundle verification passed: standard-header default and explicit include-free mode, '
-          'once/conditional/lexical/privacy fixtures, raw template + one complete bundle, and CLI parity.')
+        submissions(directory)
+    print('Bundle verification passed: single/multiple roots, shared once/conditional/lexical/privacy '
+          'fixtures, raw-template/fixed-rational composition, ordinary include-free without quadmath, CLI parity '
+          'and private-main submissions.')
 
 
 if __name__ == '__main__':

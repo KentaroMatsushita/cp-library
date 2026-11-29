@@ -21,7 +21,8 @@ before = fingerprint()
 selected = sorted((ROOT / 'verify').glob(args.filter))
 if not selected:
     raise RuntimeError('No tests matched the requested filter.')
-flags = ['-std=c++17', '-O1', '-g', '-Wall', '-Wextra', '-Wno-sign-compare', '-iquote', str(ROOT)]
+standard = os.environ.get('CXXSTD', 'c++20')
+flags = ['-std='+standard, '-O1', '-g', '-Wall', '-Wextra', '-Wno-sign-compare', '-iquote', str(ROOT)]
 flags += ['-iquote', str(ROOT/'ac-library')]
 if args.sanitize:
     flags += ['-fsanitize=address,undefined', '-fno-omit-frame-pointer', '-fno-pie', '-no-pie']
@@ -34,7 +35,7 @@ with tempfile.TemporaryDirectory(prefix='cp-library-') as temp:
 if before != fingerprint():
     raise RuntimeError('Sources changed while testing; rerun verification.')
 report.write_text(json.dumps({'fingerprint': before, 'passed': True,
-    'sanitizers': args.sanitize, 'compiler': os.environ.get('CXX', 'g++'),
+    'sanitizers': args.sanitize, 'compiler': os.environ.get('CXX', 'g++'), 'standard': standard,
     'completed_at': datetime.now(timezone.utc).isoformat(),
     'tests': [p.relative_to(ROOT).as_posix() for p in selected]
 }, indent=2))

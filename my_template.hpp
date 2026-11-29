@@ -43,6 +43,9 @@
 #include <ostream>
 #include <queue>
 #include <random>
+#if __cplusplus >= 202002L
+#include <ranges>
+#endif
 #include <set>
 #include <sstream>
 #include <stack>
