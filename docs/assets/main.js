@@ -103,14 +103,15 @@ document.querySelectorAll('[data-copy], [data-copy-text]').forEach(button => {
 
 document.querySelectorAll('[data-code-viewer]').forEach(viewer => {
   const element = viewer.querySelector('code');
+  const alternate = viewer.querySelector('[data-alternate-code]');
+  let mode = viewer.dataset.initialMode;
   const code = {
-    source: rawCode.get(element),
-    bundle: viewer.querySelector('[data-bundle-source]').content.textContent
+    [mode]: rawCode.get(element),
+    [alternate.dataset.alternateCode]: alternate.content.textContent
   };
   const toggle = viewer.querySelector('[data-bundle-toggle]');
   const copy = viewer.querySelector('[data-copy]');
   const download = viewer.querySelector('[data-download]');
-  let mode = 'source';
   toggle.addEventListener('click', () => {
     mode = mode === 'source' ? 'bundle' : 'source';
     renderCode(element, code[mode]);

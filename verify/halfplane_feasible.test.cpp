@@ -37,12 +37,12 @@ int main() {
     check({{1,0,0},{0,1,0},{-1,-1,0}},Kind::DEGENERATE); // Point, no opposite pair.
     check({{1,0,0},{-1,0,-1}},Kind::EMPTY);
     check({{1,0,1},{-1,0,0}},Kind::POSITIVE_AREA); // Unbounded strip.
-    const Rational tiny=Rational(1)/(boost::multiprecision::cpp_int(1)<<1000);
+    const Rational tiny(1,1LL<<24);
     check({{1,0,tiny},{-1,0,0},{0,1,tiny},{0,-1,0}},Kind::POSITIVE_AREA);
     check({{1,0,0},{-1,0,-tiny}},Kind::EMPTY);
     const long long large=9223372036854775807LL;
-    assert(half_plane_feasible_integer(std::vector<IntegerHalfPlane>{{large,large,large},{-large,-large,-large}})==Kind::DEGENERATE);
-    assert(half_plane_feasible_integer(std::vector<IntegerHalfPlane>{{large,large,large},{-large,-large,-large-1}})==Kind::EMPTY);
+    assert(half_plane_feasible_integer<__int128_t>(std::vector<IntegerHalfPlane>{{large,large,large},{-large,-large,-large}})==Kind::DEGENERATE);
+    assert(half_plane_feasible_integer<__int128_t>(std::vector<IntegerHalfPlane>{{large,large,large},{-large,-large,-large-1}})==Kind::EMPTY);
     std::mt19937 random(982305);
     for (int trial=0;trial<600;++trial) {
         std::vector<RationalHalfPlane> h{{1,0,5},{-1,0,5},{0,1,5},{0,-1,5}};

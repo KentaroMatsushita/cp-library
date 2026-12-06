@@ -10,14 +10,14 @@
 
 ## 幾何
 
-C++17 で使えます。実数版の基本テンプレートは `geometry/float/base.hpp` の1ファイルです。点・直線・線分・多角形・凸包・円・半平面交差を含むので、公開ページの **Copy** でそのまま貼り付けられます。整数・有理数の厳密版は `geometry/integer/base.hpp` を読み込むか、公開ページの **Bundle** で自前の有理数型ごとコピーできます。
+C++17 で使えます。実数版と厳密版の基本テンプレートの公開ページでは、依存を展開したコードを **Copy** でそのまま貼り付けられます。各ページの関数リファレンスに計算量と使い方があります。
 
 `geometry/float/`（実数）と `geometry/integer/`（整数・有理数）には、同じ構成のヘッダが5つずつあります。使う版のフォルダから必要なヘッダを読み込みます。
 
 | ヘッダ | 機能 |
 | --- | --- |
 | `base.hpp` | 基本幾何、凸包、円、半平面交差 |
-| `algorithms.hpp` | 最近点対、Minkowski 和、重心、最小包含円、最大内接円 |
+| `algorithms.hpp` | 最近点対、Minkowski 和、重心、円の交点・接線・共通面積、最小包含円、最大内接円 |
 | `delaunay.hpp` | Delaunay 三角形分割、Voronoi 図、最大空円 |
 | `power_diagram.hpp` | Power Diagram、重み付き Voronoi セル |
 | `directed_line_enumeration.hpp` | 有向直線と左側点数の列挙 |
@@ -43,10 +43,11 @@ auto q = Geo::Point{Q(1,3),Q(1,7)};
 auto squared = p.distance2(q);
 ```
 
-両版で点の `dot`、`cross`、`norm2`、`distance2`、`perpendicular` をメンバー関数として使えます。向き判定、線分交差、射影、面積、内外判定、凸包は `Geo::` から呼べます。厳密版では整数座標も有理数として扱い、交点などで分数が出ても値を保持します。既定は Boost の多倍長整数で、`ExactGeometry<long long>` は固定幅です。実数版の既定は `long double` です。
+両版で点の `dot`、`cross`、`norm2`、`distance2`、`perpendicular` をメンバー関数として使えます。向き判定、線分交差、射影、面積、内外判定、凸包は `Geo::` から呼べます。厳密版では分子・分母を `long long` に保持し、`ExactGeometry<__int128_t>` に変更できます。実数版の既定は `long double` です。
 
 ```cpp
 #include "geometry/float/base.hpp"
+#include "geometry/float/algorithms.hpp"
 namespace cg=cp_geometry;
 
 int main() {
@@ -88,7 +89,7 @@ using F=__float128;
 cg::PointT<F> a{strtoflt128("1.000000000000000000000000000001",nullptr),0};
 ```
 
-有理数の演算は自前の `cp_arithmetic::RationalT<Integer>` です。`fraction/rational_base.hpp` の `Rational64`・`Rational128` は標準ヘッダだけで使えます。`fraction/rational.hpp` の `Rational` は整数部分に Boost の `cpp_int` を使う任意精度版で、従来の `cg::Rational` もこの型です。Boost の有理数型は使いません。
+有理数の演算は自前の `cp_arithmetic::RationalT<Integer>` です。`cp_geometry::Rational` は `RationalT<long long>` の別名です。厳密版の幾何ヘッダはBoost不要です。`fraction/rational.hpp` は任意精度整数を使う別の有理数ヘッダです。
 
 ```cpp
 #include "fraction/rational_base.hpp"
@@ -105,7 +106,7 @@ auto state=cp_geometry::half_plane_feasible(h);
 
 交点・多角形面積・距離の二乗・Delaunay/Voronoi/Power・半平面・有向点対列挙等は有理数のまま厳密に計算します。平方根やπが必要な円の共通面積・最大内接円等は有理数入力から long double の近似値を返します。最小包含円は中心と半径の二乗なら厳密に返せます。O記号は算術・比較回数で、整数のビット長のコストが加わります。
 
-`__float128` は計算と戻り値を binary128 のまま保ちます。GCC と libquadmath を使い、`g++ -std=c++17 -O2 main.cpp -lquadmath` でコンパイルします。通常の許容幅は1e-30。厳密版のヘッダには Boost 開発ヘッダが必要です（Ubuntu なら `sudo apt install libboost-dev`）。テンプレートの衝突マクロは `test` → `CP_BIT_TEST`、`vv` → `CP_DECLARE_VEC2` へ変更しました。
+`__float128` は計算と戻り値を binary128 のまま保ちます。GCC と libquadmath を使い、`g++ -std=c++17 -O2 main.cpp -lquadmath` でコンパイルします。通常の許容幅は1e-30。テンプレートの衝突マクロは `test` → `CP_BIT_TEST`、`vv` → `CP_DECLARE_VEC2` へ変更しました。
 
 ## Voronoi / Delaunay
 
@@ -152,7 +153,7 @@ auto beam=cp_search::beam_search<int,int>(state,{100,20},
 
 ## 検証・サイト生成
 
-各ソースページは Code を最初に表示し、右上の Copy で元ファイルをそのままコピーできます。Bundle で依存ファイルを展開したコードへ切り替え、まとめて Copy できます。Unbundle で元へ戻ります。標準ヘッダの include は残し、pragma once による重複を省きます。独自の長いガードやマクロ退避処理は追加しません。行番号・色分け表示、Depends on / Required by、表示中のコードの Download も利用できます。
+幾何の `base.hpp` は展開済みコード、他のページは元ファイルを最初に表示します。Copy と Download は表示中のコードが対象です。Bundle で展開済みに、Unbundle で元ファイルに切り替わります。標準ヘッダの include は残し、pragma once による重複を省きます。行番号・色分け表示、Depends on / Required by も利用できます。
 
 複数の機能は[まとめてコピー](https://kentaromatsushita.github.io/cp-library/combine.html)で選択してください。共通の依存を一度だけ展開した1本を出力します。半平面交差＋有向直線列挙のプリセット、検索、選択URLの共有、Copy/Download、標準ヘッダの有無に対応しています。
 

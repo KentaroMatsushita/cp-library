@@ -1,5 +1,6 @@
 #include "geometry/integer/base.hpp"
 #include "geometry/integer/algorithms.hpp"
+#include "fraction/rational.hpp"
 #include "data_structure/kd_tree.hpp"
 #include <algorithm>
 #include <cassert>
@@ -206,7 +207,7 @@ void quad_precision() {
 
 int main() {
     check_exact_geometry<cp_geometry::ExactGeometry<>>();
-    check_exact_geometry<cp_geometry::ExactGeometry<long long>>();
+    check_exact_geometry<cp_geometry::ExactGeometry<__int128_t>>();
     static_assert(std::is_same_v<cp_geometry::ConvexPolygon,cp_geometry::ConvexPolygonT<long double>>);
     static_assert(std::is_same_v<cp_spatial::KDTree2D,cp_spatial::KDTree2DT<long double>>);
     static_assert(std::is_same_v<decltype(cp_geometry::closest_pair(std::vector<P>{})->squared_distance),Q>);

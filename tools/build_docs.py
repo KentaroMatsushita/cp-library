@@ -27,6 +27,7 @@ for path, deps in dependencies.items():
         if dep in required_by:
             required_by[dep].append(path)
 metadata=catalog()
+geometry_api=json.loads((ROOT/'docs/geometry_api.json').read_text())
 assert set(metadata)<=set(files), 'Catalog refers to a source outside the publication allowlist'
 for src, item in metadata.items():
     for key in ('title','summary','complexity','contract','usage','tests'):
@@ -80,6 +81,25 @@ def category(path):
         return '/'.join(parts[:2])
     return parts[0] if len(parts)>1 else 'template'
 
+def geometry_reference(path):
+    if category(path) not in ('geometry/float','geometry/integer'):
+        return ''
+    name=Path(path).stem
+    exact=category(path)=='geometry/integer'
+    kind='integer' if exact else 'float'
+    rows=geometry_api[name]+geometry_api.get(f'{name}_{kind}',[])
+    geo='ExactGeometry<>' if exact else 'RealGeometry<double>'
+    intro=('N・M は入力サイズです。幾何の計算量は分数の算術・比較回数を表します。'
+           '分数の演算・比較の M は整数の絶対値を表します。' if exact
+           else 'N・M は入力する点や制約の数です。')
+    out='<section id="functions"><h2>関数リファレンス</h2><p>'+intro+'</p>'
+    out+=f'<pre><code>namespace cg = cp_geometry;\nusing Geo = cg::{e(geo)};</code></pre>'
+    out+='<div class="api-table"><table><thead><tr><th>関数</th><th>計算量</th><th>使い方</th></tr></thead><tbody>'
+    for function, complexity, description, example in rows:
+        out+=(f'<tr><th scope="row"><code>{e(function)}</code></th><td>{e(complexity)}</td>'
+              f'<td>{e(description)}<br><code>{e(example)}</code></td></tr>')
+    return out+'</tbody></table></div></section>'
+
 groups={}
 for path in files: groups.setdefault(category(path),[]).append(path)
 verified=sum(status(p)[1]=='passed' for p in files)
@@ -113,7 +133,9 @@ for path in files:
     include=f'#include "{path}"'
     body+=f'<ul class="source-meta"><li><a href="https://github.com/KentaroMatsushita/cp-library/blob/main/{quote(path)}">View this file on GitHub</a></li><li>Include: <code>{e(include)}</code></li></ul>'
     body+=f'<p><a href="../combine.html?file={quote(path)}">他のファイルとまとめてコピー</a></p>'
-    if path.startswith('geometry/') or path=='data_structure/kd_tree.hpp':
+    if category(path).startswith('geometry/'):
+        body+='<p><a href="#functions">関数リファレンス</a> · <a href="#source-code">コード</a></p>'
+    if path.startswith('geometry/float/') or path=='data_structure/kd_tree.hpp':
         body+='<p>座標型を選べます：<a href="../guide.html#geometry-scalars">有理数・long double・__float128 の使い方</a>。</p>'
     if item:
         body+=f'<p class="lead">{e(item["summary"])}</p><h2>計算量</h2><p>{e(item["complexity"])}</p><h2>前提条件・戻り値</h2><p>{e(item["contract"])}</p><h2>使い方</h2><pre><code>{e(item["usage"])}</code></pre>'
@@ -144,11 +166,16 @@ for path in files:
     body+='</div><h2 id="source-code">Code</h2>'
     if result.unresolved:
         body+='<p class="notice">Bundle に展開できない依存: '+e(', '.join(result.unresolved))+'。必要なコードは別途用意してください。</p>'
-    body+=f'''<div data-code-viewer data-initial-mode="source" data-source="../source/{quote(path)}" data-bundle="../bundle/{quote(path)}">
-<p class="code-download"><a href="../source/{quote(path)}" data-download download>Download</a></p>
-<div class="code-box"><div class="code-actions"><button type="button" class="code-copy-btn" data-copy="source">Copy</button><button type="button" class="code-bundle-btn" data-bundle-toggle aria-pressed="false" aria-controls="source">Bundle</button></div>
-<pre><code id="source">{e(source)}</code></pre></div><p class="code-status" role="status" aria-live="polite"></p>
-<template data-bundle-source>{e(result.code)}</template></div></article>'''
+    start_bundled=path in ('geometry/float/base.hpp','geometry/integer/base.hpp')
+    mode, alternate=('bundle','source') if start_bundled else ('source','bundle')
+    shown, hidden=(result.code,source) if start_bundled else (source,result.code)
+    label='Unbundle' if start_bundled else 'Bundle'
+    body+=f'''<div data-code-viewer data-initial-mode="{mode}" data-source="../source/{quote(path)}" data-bundle="../bundle/{quote(path)}">
+<p class="code-download"><a href="../{mode}/{quote(path)}" data-download download>Download</a></p>
+<div class="code-box"><div class="code-actions"><button type="button" class="code-copy-btn" data-copy="source">Copy</button><button type="button" class="code-bundle-btn" data-bundle-toggle aria-pressed="{str(start_bundled).lower()}" aria-controls="source">{label}</button></div>
+<pre tabindex="0"><code id="source">{e(shown)}</code></pre></div><p class="code-status" role="status" aria-live="polite"></p>
+<template data-alternate-code="{alternate}">{e(hidden)}</template></div>'''
+    body+=geometry_reference(path)+'</article>'
     (out/'library'/slug(path)).write_text(layout(title,body,'../'),encoding='utf-8')
     target=out/'source'/path
     target.parent.mkdir(parents=True,exist_ok=True)
@@ -156,6 +183,13 @@ for path in files:
     target=out/'bundle'/path
     target.parent.mkdir(parents=True,exist_ok=True)
     target.write_text(result.code,encoding='utf-8')
+for old, new in (('geometry/base.hpp','geometry/float/base.hpp'),
+                 ('geometry/rational.hpp','geometry/integer/base.hpp')):
+    target=slug(new)
+    redirect=(f'<!doctype html><html lang="ja"><meta charset="utf-8">'
+              f'<meta http-equiv="refresh" content="0; url={target}"><title>基本幾何テンプレート</title>'
+              f'<a href="{target}">基本幾何テンプレートを開く</a></html>')
+    (out/'library'/slug(old)).write_text(redirect,encoding='utf-8')
 for path in SUPPORT_FILES:
     target=out/'source'/path
     target.parent.mkdir(parents=True,exist_ok=True)

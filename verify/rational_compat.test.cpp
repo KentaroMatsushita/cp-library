@@ -8,6 +8,7 @@
 int main() {
     namespace cg=cp_geometry;
     using Q=cg::Rational;
+    static_assert(std::is_same_v<Q::IntegerType,long long>);
     using P=cg::PointT<Q>;
     std::vector<P> points{{0,0},{Q(1,3),0},{0,Q(1,7)}};
     assert(cg::polygon_area(cg::convex_hull(points))==Q(1,42));
@@ -26,8 +27,9 @@ int main() {
     assert(rotated==a);
     const auto converted=cg::point_cast<F>(P{Q(1,3),Q(1,7)});
     assert(cg::scalar_abs(converted.x-F(1)/3)<cg::scalar_ldexp(F(1),-110));
-    const boost::multiprecision::cpp_int huge=boost::multiprecision::cpp_int(1)<<20000;
-    const Q ratio(huge+1,huge-1);
-    assert(cg::scalar_cast<F>(ratio)==1);
-    assert(cg::approximate(ratio)==1);
+    using Wide = cg::ExactGeometry<__int128_t>;
+    static_assert(std::is_same_v<Wide::Rational::IntegerType,__int128_t>);
+    const auto large=__int128_t(1)<<80;
+    const Wide::Rational ratio(large+1,large-1);
+    assert(cg::scalar_cast<F>(ratio)>1);
 }

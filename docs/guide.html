@@ -18,7 +18,7 @@ python3 tools/build_docs.py
 python3 tools/check_docs.py
 python3 -m http.server 8000 --directory _site</code></pre>
 <h2>Code・Copy・Bundle</h2>
-<p><a href="https://nyaannyaan.github.io/library/geometry/circle.hpp">Nyaan's Library</a> と同じ操作で使えます。最初に表示する Code は元ファイルそのもので、右上の Copy でコピーします。Bundle を押すと公開対象の依存ファイルをまとめたコードに切り替わり、Copy でまとめてコピーできます。Unbundle で元ファイルへ戻ります。</p>
+<p>幾何の <code>base.hpp</code> は依存を展開したコードを最初に表示します。他のページは元ファイルを表示します。Copy と Download は表示中のコードが対象です。Bundle で展開し、Unbundle で元のヘッダに切り替えます。</p>
 <p>Bundle はローカルの include を依存コードへ置き換え、標準ヘッダの include は残します。pragma once の重複展開を省き、元ファイルとの対応は #line で記録します。独自の長いガードやマクロ退避処理は追加しません。Download も表示中の種類に切り替わり、行番号はコピーに含まれません。</p>
 <p>複数の機能を使うときは <a href="combine.html">まとめてコピー</a> で必要なファイルにチェックして、1本のコードをCopyしてください。共通の依存は1回だけ展開します。半平面交差と有向直線列挙はプリセットから選べます。選択した組み合わせはURLにも残るため、ブックマークして再利用できます。</p>
 <p>元のテンプレートに貼る場合はライブラリだけを選びます。テンプレートもまとめて出力する場合は <code>my_template.hpp</code> を選ぶと先頭に配置します。標準ヘッダは含める設定が既定です。既存のBundleを2本つなぐと定義が重複するため、複数選択で作った1本へ置き換えてください。既存スニペットの型・マクロや同名の別実装については各ページの前提条件も確認してください。</p>

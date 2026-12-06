@@ -1,6 +1,6 @@
 {
   "geometry/integer/algorithms.hpp": {
-    "title": "整数・有理数の追加幾何アルゴリズム",
+    "title": "追加幾何アルゴリズム",
     "summary": "最近点対、Minkowski 和、面積重心、最小包含円などを整数・有理数の点で計算します。",
     "complexity": "最近点対 O(N log N)、最小包含円は期待 O(N) 回の算術演算。",
     "contract": "距離や半径の二乗を有理数で返す関数が使えます。最大内接円の半径は浮動小数点近似です。",
@@ -8,7 +8,7 @@
     "tests": []
   },
   "geometry/integer/delaunay.hpp": {
-    "title": "整数・有理数の Delaunay・Voronoi",
+    "title": "Delaunay・Voronoi",
     "summary": "整数・有理数の点で Delaunay 三角形分割と Voronoi 図を構築します。",
     "complexity": "構築は O(N log N) 回の算術・比較、O(N) メモリ。",
     "contract": "ExactGeometry の点を渡すと、Voronoi 頂点やセルの座標を有理数で保持します。",
@@ -16,7 +16,7 @@
     "tests": []
   },
   "geometry/integer/power_diagram.hpp": {
-    "title": "整数・有理数の Power Diagram",
+    "title": "Power Diagram",
     "summary": "二乗距離と重みを比較し、重み付き Voronoi セルを有理数で計算します。",
     "complexity": "1セル O(N log N)、全セル O(N² log N) 回の算術・比較。",
     "contract": "サイトの中心と重み、および切断範囲に ExactGeometry の座標型を使えます。",
@@ -24,7 +24,7 @@
     "tests": []
   },
   "geometry/integer/directed_line_enumeration.hpp": {
-    "title": "整数・有理数の有向直線列挙",
+    "title": "有向直線列挙",
     "summary": "有向点対と直線の厳密に左側にある点数を列挙します。",
     "complexity": "通常版 O(N²) 時間・空間。省メモリ版 O(N² log N) 時間・O(N) 空間。",
     "contract": "座標の重複は不可。直線上の点は左側の点数から除外します。",
@@ -99,7 +99,7 @@
       "verify/core.test.cpp"
     ]
   },
-  "data_structure/SegmentTree.cpp": {
+  "segment_tree/SegmentTree.cpp": {
     "title": "Segment Tree（モノイド・境界探索）",
     "summary": "二分木に区間の積を格納し、1点更新・区間積・単調述語による max_right/min_left を提供する。RST は和、RmT は最小、RMT は最大。",
     "complexity": "構築 O(N)、set/prod/max_right/min_left O(log N)、get/all_prod O(1)。",

@@ -15,7 +15,8 @@ auto disk = cg::minimum_enclosing_circle_squared(points);
 <table><tr><th>型</th><th>ヘッダ</th><th>整数部分</th></tr>
 <tr><td><code>cp_arithmetic::Rational64</code></td><td><code>fraction/rational_base.hpp</code></td><td><code>std::int64_t</code>、Boost不要</td></tr>
 <tr><td><code>cp_arithmetic::Rational128</code></td><td><code>fraction/rational_base.hpp</code></td><td><code>__int128</code>、Boost不要、GCC拡張</td></tr>
-<tr><td><code>cp_arithmetic::Rational</code> / <code>cp_geometry::Rational</code></td><td><code>fraction/rational.hpp</code> / <code>geometry/integer/base.hpp</code></td><td>任意精度の <code>boost::multiprecision::cpp_int</code>。有理数の演算は同じ自前実装</td></tr></table>
+<tr><td><code>cp_geometry::Rational</code></td><td><code>geometry/integer/base.hpp</code></td><td><code>long long</code>。<code>ExactGeometry&lt;__int128_t&gt;</code> で128ビットに切り替え可</td></tr>
+<tr><td><code>cp_arithmetic::Rational</code></td><td><code>fraction/rational.hpp</code></td><td>任意精度の <code>boost::multiprecision::cpp_int</code></td></tr></table>
 <pre><code>#include "fraction/rational_base.hpp"
 #include "geometry/float/base.hpp"
 using Q = cp_arithmetic::Rational128;

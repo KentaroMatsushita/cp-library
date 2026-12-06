@@ -32,7 +32,9 @@ class Links(HTMLParser):
         if 'data-download' in attributes: self.download=attributes['href']
         if 'data-bundle-toggle' in attributes: self.toggle=attributes
         if tag=='code' and attributes.get('id')=='source': self.in_code=True
-        if tag=='template' and 'data-bundle-source' in attributes: self.in_bundle=True
+        if tag=='template' and 'data-alternate-code' in attributes:
+            self.alternate_mode=attributes['data-alternate-code']
+            self.in_bundle=True
         for k,v in attrs:
             if k in ('href','src','data-bundle','data-source','data-index') and v: self.links.append(v)
     def handle_endtag(self,tag):
@@ -51,16 +53,19 @@ for page in root.rglob('*.html'):
         assert target.is_relative_to(root) and target.is_file(), f'Invalid builder index: {page}'
         builder_indexes.append(target)
     for viewer in p.viewers:
-        assert viewer.get('data-initial-mode')=='source', f'Initial mode is not Code: {page}'
-        assert p.toggle.get('aria-pressed')=='false', f'Incorrect Bundle toggle: {page}'
-        assert p.download==viewer['data-source'], f'Download differs from displayed Code: {page}'
+        start_bundled=viewer['data-source'] in ('../source/geometry/float/base.hpp','../source/geometry/integer/base.hpp')
+        initial, alternate=('bundle','source') if start_bundled else ('source','bundle')
+        assert viewer.get('data-initial-mode')==initial and p.alternate_mode==alternate, f'Incorrect initial view: {page}'
+        assert p.toggle.get('aria-pressed')==str(start_bundled).lower(), f'Incorrect Bundle toggle: {page}'
+        assert p.download==viewer['data-'+initial], f'Download differs from displayed Code: {page}'
         original=(page.parent/unquote(urlsplit(viewer['data-source']).path)).resolve()
         assert original.is_relative_to(root/'source') and original.is_file(), f'Invalid source: {page}'
-        assert ''.join(p.code)==original.read_text(), f'Displayed Code differs from the original file: {page}'
         target=(page.parent/unquote(urlsplit(viewer['data-bundle']).path)).resolve()
         assert target.is_relative_to(root/'bundle') and target.is_file(), f'Invalid Bundle: {page}'
         bundle=target.read_text()
-        assert ''.join(p.bundle)==bundle, f'Embedded Bundle differs from download: {page}'
+        code={initial:''.join(p.code), alternate:''.join(p.bundle)}
+        assert code['source']==original.read_text(), f'Embedded source differs from download: {page}'
+        assert code['bundle']==bundle, f'Embedded Bundle differs from download: {page}'
         forbidden=re.compile(r'^\s*#\s*(?:pragma\s+(?:push_macro|pop_macro)\b|define\s+CP_LIBRARY_BUNDLE_)')
         assert not any(line.directive and forbidden.match(line.visible) for line in source_lines(bundle)), f'Old scaffolding in Bundle: {page}'
     for link in p.links:

@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "geometry/float/base.hpp"
+#include "geometry/float/algorithms.hpp"
 
 using namespace cp_geometry;
 
