@@ -99,7 +99,7 @@
       "verify/core.test.cpp"
     ]
   },
-  "segment_tree/SegmentTree.cpp": {
+  "data_structure/SegmentTree.cpp": {
     "title": "Segment Tree（モノイド・境界探索）",
     "summary": "二分木に区間の積を格納し、1点更新・区間積・単調述語による max_right/min_left を提供する。RST は和、RmT は最小、RMT は最大。",
     "complexity": "構築 O(N)、set/prod/max_right/min_left O(log N)、get/all_prod O(1)。",

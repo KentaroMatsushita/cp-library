@@ -8,7 +8,7 @@ using Graph=vector<vector<int>>;
 #include "data_structure/UnionFind.cpp"
 #include "data_structure/BIT.cpp"
 #include "data_structure/SparseTable.cpp"
-#include "segment_tree/SegmentTree.cpp"
+#include "data_structure/SegmentTree.cpp"
 #include "dp/lis.cpp"
 #include "Strings/z_algorithm.cpp"
 #include "graph/topological_sort.cpp"
