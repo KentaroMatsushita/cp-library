@@ -1,4 +1,5 @@
 #include "geometry/rational.hpp"
+#include "geometry/algorithms.hpp"
 #include "data_structure/kd_tree.hpp"
 #include <algorithm>
 #include <cassert>
@@ -28,6 +29,9 @@ void check_exact_geometry() {
     assert(Geo::polygon_area(hull)==Rational(1,6));
     assert(Geo::contains(hull,{Rational(1,3),Rational(1,9)})==Location::inside);
     assert(Geo::orientation({0,0},{1,0},{1,Rational(1,10000000000000LL)})==1);
+    const auto region=Geo::half_plane_intersection({{-1,0,0},{0,-1,0},{3,0,1},{0,1,1}});
+    assert(region.kind==cp_geometry::RegionKind::POLYGON);
+    assert(Geo::polygon_area(region.polygon)==Rational(1,3));
 }
 
 Q fraction(long long numerator,long long denominator=1) {

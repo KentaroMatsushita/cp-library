@@ -10,16 +10,19 @@
 
 ## 幾何
 
-C++17 で使えます。実数版は `geometry/geometry.hpp`、整数・有理数の厳密版は `geometry/rational.hpp` を読み込みます。それぞれの公開ページの **Bundle** で、依存ヘッダもまとめてコピーできます。
+C++17 で使えます。実数版の基本テンプレートは `geometry/base.hpp` の1ファイルです。点・直線・線分・多角形・凸包・円・半平面交差を含むので、公開ページの **Copy** でそのまま貼り付けられます。整数・有理数の厳密版は `geometry/rational.hpp` を読み込むか、公開ページの **Bundle** で自前の有理数型ごとコピーできます。
+
+Delaunay は `geometry/delaunay.hpp`、Voronoi は `geometry/voronoi.hpp`、Power Diagram は `geometry/power_diagram.hpp` を必要に応じて追加します。`geometry/geometry.hpp` は従来の一括読み込み用です。
 
 ```cpp
-#include "geometry/geometry.hpp"
+#include "geometry/base.hpp"
 using Geo = cp_geometry::RealGeometry<double>;
 // 精度を変えるなら double を long double または cp_geometry::Float128 に変更。
 Geo::Point a{0,0}, b{3,4};
 auto length = Geo::distance(a,b);                 // 5
 auto hull = Geo::convex_hull({a,b,{0,4},{1,3}});
 auto area = Geo::polygon_area(hull);               // 6
+auto region = Geo::half_plane_intersection({{-1,0,0},{0,-1,0},{1,0,3},{0,1,4}});
 ```
 
 ```cpp

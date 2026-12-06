@@ -1,12 +1,6 @@
 #pragma once
 #include "../fraction/rational.hpp"
-#include "algorithms.hpp"
-#include "circle.hpp"
-#include "directed_line_enumeration.hpp"
-#include "halfplane.hpp"
-#include "minimum_enclosing_circle.hpp"
-#include "power_diagram.hpp"
-#include "voronoi.hpp"
+#include "base.hpp"
 
 namespace cp_geometry {
 using Rational = cp_arithmetic::Rational;
@@ -20,7 +14,6 @@ using IntegerHalfPlane = HalfPlaneT<long long>;
 template<class Integer = boost::multiprecision::cpp_int>
 struct ExactGeometry : detail::GeometryTypes<cp_arithmetic::RationalT<Integer>> {
     using Rational = cp_arithmetic::RationalT<Integer>;
-    using HalfPlane = HalfPlaneT<Rational>;
     using SquaredCircle = SquaredCircleT<Rational>;
     using VoronoiDiagram = VoronoiDiagramT<Rational>;
     using PowerSite = PowerSiteT<Rational>;

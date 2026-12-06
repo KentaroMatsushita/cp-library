@@ -1,5 +1,5 @@
 #include <bits/stdc++.h>
-#include "geometry/geometry.hpp"
+#include "geometry/base.hpp"
 using namespace std;
 using namespace cp_geometry;
 #define check(b) do {if(!(b)) throw runtime_error(string("geometry failure at line ")+to_string(__LINE__));}while(0)
@@ -27,6 +27,8 @@ void check_real_geometry() {
     check(hull.size()==3 && Geo::polygon_area(hull)==T(6));
     check(Geo::contains(hull,{0,2})==Location::boundary);
     check(Geo::segments_intersect({0,0},{2,2},{0,2},{2,0}));
+    const auto region=Geo::half_plane_intersection({{-1,0,0},{0,-1,0},{1,0,3},{0,1,4}});
+    check(region.kind==RegionKind::POLYGON && Geo::polygon_area(region.polygon)==T(12));
 }
 
 int main() {

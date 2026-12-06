@@ -8,41 +8,6 @@
 #include <vector>
 
 namespace cp_geometry {
-namespace detail {
-template<class T> struct GeometryTypes {
-    using Scalar = T;
-    using Point = PointT<T>;
-    using Line = LineT<T>;
-    using Polygon = std::vector<Point>;
-    using ConvexPolygon = ConvexPolygonT<T>;
-    using Location = cp_geometry::Location;
-
-    static int orientation(const Point& a, const Point& b, const Point& c) {
-        return cp_geometry::sign((b-a).cross(c-a));
-    }
-    static bool on_segment(const Point& a, const Point& b, const Point& p) {
-        return cp_geometry::on_segment(a,b,p);
-    }
-    static bool segments_intersect(const Point& a, const Point& b, const Point& c, const Point& d) {
-        return cp_geometry::segments_intersect(a,b,c,d);
-    }
-    static Point line_intersection(const Line& a, const Line& b) {
-        return cp_geometry::line_intersection(a,b);
-    }
-    static Point projection(const Line& line, const Point& p) {
-        return cp_geometry::projection(line,p);
-    }
-    static T squared_segment_distance(const Point& a, const Point& b, const Point& p) {
-        return cp_geometry::squared_segment_distance(a,b,p);
-    }
-    static T area2(const Polygon& polygon) { return cp_geometry::area2(polygon); }
-    static T polygon_area(const Polygon& polygon) { return cp_geometry::polygon_area(polygon); }
-    static Location contains(const Polygon& polygon, const Point& p) {
-        return cp_geometry::contains(polygon,p);
-    }
-    static Polygon convex_hull(Polygon points) { return cp_geometry::convex_hull(std::move(points)); }
-};
-} // namespace detail
 
 template<class T=Real>
 struct ClosestPairResultT {
