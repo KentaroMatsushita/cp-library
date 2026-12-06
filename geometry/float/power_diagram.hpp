@@ -2,7 +2,7 @@
 #include <cstddef>
 #include <stdexcept>
 #include <vector>
-#include "float/base.hpp"
+#include "base.hpp"
 
 namespace cp_geometry {
 

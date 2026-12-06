@@ -1,5 +1,5 @@
 #include "geometry/integer/base.hpp"
-#include "geometry/algorithms.hpp"
+#include "geometry/integer/algorithms.hpp"
 #include "data_structure/kd_tree.hpp"
 #include <algorithm>
 #include <cassert>

@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include "geometry/algorithms.hpp"
+#include "geometry/float/algorithms.hpp"
 
 using cp_geometry::Point;
 using cp_geometry::Real;

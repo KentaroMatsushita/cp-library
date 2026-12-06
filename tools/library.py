@@ -6,14 +6,13 @@ import json
 ROOT = Path(__file__).resolve().parents[1]
 DIRECTORIES = ('Strings', 'data_structure', 'dp', 'flow', 'fraction', 'graph',
                'linear_algebra', 'math', 'modular', 'monoid', 'numerical',
-               'others', 'tree', 'fastIO', 'geometry', 'geometry/float', 'geometry/integer',
+               'others', 'tree', 'fastIO', 'geometry/float', 'geometry/integer',
                'heuristic', '.vscode/geometry')
 ROOT_FILES = ('my_template.hpp', 'cht.cpp', 'monge_rowmin.cpp', 'monotone-minima.cpp',
               'Wavelet_Matrix_xor.cpp')
 SUPPORT_FILES = ('ac-library/atcoder/maxflow', 'ac-library/atcoder/maxflow.hpp',
                  'ac-library/atcoder/internal_queue', 'ac-library/atcoder/internal_queue.hpp',
-                 'ac-library/atcoder/LICENSE',
-                 'geometry/detail/directed_line_arrangement.hpp')
+                 'ac-library/atcoder/LICENSE')
 
 def sources():
     result = []

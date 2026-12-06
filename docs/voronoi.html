@@ -1,6 +1,6 @@
 <h2>通常の Voronoi 図</h2>
 <p>各入力点に最も近い領域を返します。図全体は <code>VoronoiDiagram(sites)</code> で O(N log N) 時間、O(N) メモリで構築します。全点対の半平面交差を N 回行う実装ではなく、Delaunay 三角形分割の隣接関係を使います。各サイトは入力配列の添字で指定します。</p>
-<pre><code>#include "geometry/voronoi.hpp"
+<pre><code>#include "geometry/float/delaunay.hpp"
 namespace cg=cp_geometry;
 std::vector&lt;cg::Point&gt; sites{{-1,0},{1,0},{0,2}};
 cg::VoronoiDiagram diagram(sites);

@@ -11,7 +11,7 @@
 <tr><td>power_sites_from_circles(circles)</td><td>中心を point、半径の二乗を weight に変換。O(N)</td></tr>
 <tr><td>circle_territory_area(circles,i,lower,upper)</td><td>サイト i のセル内で、全ての入力円板の外側にある面積。O(N log N)</td></tr>
 </tbody></table>
-<p><code>#include "geometry/power_diagram.hpp"</code> だけで利用できます。型・関数は <code>cp_geometry</code> 名前空間です。サイトの座標・重みは有限値、矩形は有限値かつ各軸で lower&lt;upper が必要です。不正な値は <code>std::invalid_argument</code>、範囲外のサイト添字は <code>std::out_of_range</code> です。計算途中の平行移動・境界係数・power 値が数値範囲を超える場合は例外です。</p>
+<p><code>#include "geometry/float/power_diagram.hpp"</code> だけで利用できます。型・関数は <code>cp_geometry</code> 名前空間です。サイトの座標・重みは有限値、矩形は有限値かつ各軸で lower&lt;upper が必要です。不正な値は <code>std::invalid_argument</code>、範囲外のサイト添字は <code>std::out_of_range</code> です。計算途中の平行移動・境界係数・power 値が数値範囲を超える場合は例外です。</p>
 <p>矩形内のセルは正の面積があれば反時計回りの頂点列を返します。頂点の始点は保証せず、冗長な境界頂点が残る場合があります。空集合・点・線分は空配列です。サイトが空のとき全セル構成は空配列を返します。全セルを個別に半平面交差する実装なので、O(N log N) の図全体の構築や隣接グラフの構築は行いません。1セルの追加メモリは O(N)、全セルの返却領域を保存するメモリ上界は O(N²) です。</p>
 <p>矩形なし版の <code>HalfPlaneRegion</code> は <code>EMPTY</code> / <code>UNBOUNDED</code> / <code>POLYGON</code> / <code>DEGENERATE</code> を区別します。空以外は <code>witness</code> に実行可能点を返し、<code>polygon</code> に頂点列があるのは正面積の有界領域だけです。有界な点・線分は witness のみ、非有界な直線・半直線は UNBOUNDED です。</p>
 <h2>同一位置のサイト</h2>

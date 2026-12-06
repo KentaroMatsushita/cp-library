@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "geometry/minimum_enclosing_circle.hpp"
+#include "geometry/float/algorithms.hpp"
 
 using cp_geometry::Circle;
 using cp_geometry::Point;

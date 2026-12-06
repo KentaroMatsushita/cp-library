@@ -1,7 +1,7 @@
 <h2 id="geometry-scalars">座標型：有理数・__float128</h2>
 <p><code>PointT&lt;T&gt;</code>、<code>LineT&lt;T&gt;</code>、<code>ConvexPolygonT&lt;T&gt;</code>、<code>CircleT&lt;T&gt;</code>、<code>VoronoiDiagramT&lt;T&gt;</code>、<code>cp_spatial::KDTree2DT&lt;T&gt;</code> のように型を指定します。従来の <code>Point</code>、<code>Line</code> などは <code>long double</code> 版の別名なので、そのまま使えます。</p>
 <pre><code>#include "geometry/integer/base.hpp"
-#include "geometry/float/geometry.hpp"
+#include "geometry/integer/algorithms.hpp"
 namespace cg = cp_geometry;
 using Q = cg::Rational;
 using P = cg::PointT&lt;Q&gt;;

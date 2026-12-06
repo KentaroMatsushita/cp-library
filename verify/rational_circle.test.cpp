@@ -1,7 +1,6 @@
 #include "fraction/rational.hpp"
 #include "geometry/float/base.hpp"
-#include "geometry/minimum_enclosing_circle.hpp"
-#include "geometry/maximum_inscribed_circle.hpp"
+#include "geometry/integer/algorithms.hpp"
 #include <algorithm>
 #include <cassert>
 #include <iostream>

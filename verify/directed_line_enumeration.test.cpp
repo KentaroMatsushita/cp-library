@@ -13,7 +13,7 @@
 #include <stdexcept>
 #include <utility>
 #include <vector>
-#include "geometry/directed_line_enumeration.hpp"
+#include "geometry/float/directed_line_enumeration.hpp"
 
 using cp_geometry::Point;
 using cp_geometry::Real;

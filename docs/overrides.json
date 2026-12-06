@@ -25,11 +25,13 @@
   "graph/bi-connected-components.cpp": {
     "contract": "単純無向グラフ限定。bcは成分ごとの辺の頂点対。孤立頂点は辺集合に現れません。buildは結果を初期化して繰返し実行できます。平行辺には未対応。LowLink.cppと同名定義なので同時include不可。"
   },
-  "geometry/algorithms.hpp": {
-    "detail": "geometry_algorithms.html"
+  "geometry/float/algorithms.hpp": {
+    "title": "最近点対・Minkowski 和・重心・包含円と内接円",
+    "summary": "最近点対、凸集合の Minkowski 和、多角形の面積重心、線分間距離、鏡映、最小包含円、最大内接円。",
+    "details": ["geometry_algorithms.html", "minimum_enclosing_circle.html", "maximum_inscribed_circle.html"]
   },
   "geometry/float/base.hpp": {
-    "detail": "geometry.html",
+    "details": ["geometry.html", "circle.html"],
     "title": "基本幾何テンプレート（半平面交差まで・1ファイル）",
     "summary": "点・直線・線分・多角形・凸包・円・半平面交差を含むC++17の1ファイルテンプレート。",
     "contract": "Copy でそのまま貼り付けられます。RealGeometry<T> の T は double、long double、cp_geometry::Float128。Float128 は GCC と -lquadmath が必要です。半平面の係数は a*x+b*y<=c。Delaunay、Voronoi、Power Diagram は個別ヘッダを読み込みます。",
@@ -43,25 +45,18 @@
     "contract": "cp_integer_geometry 名前空間。T の既定値は long long。標準ヘッダ・ll・using namespace std は呼出側で不要。整数積のオーバーフローは呼出側で制限する。偏角同値の点の順序は未規定。",
     "usage": "#include \".vscode/geometry/Points.cpp\"\nstd::vector<cp_integer_geometry::Point<>> points{{1,0},{0,1}};\nstd::sort(points.begin(),points.end());"
   },
-  "geometry/delaunay.hpp": {
-    "detail": "delaunay.html"
+  "geometry/float/delaunay.hpp": {
+    "title": "Delaunay 三角形分割・Voronoi 図・最大空円",
+    "summary": "Delaunay 三角形分割とその双対の Voronoi 図を構築。辺・セル・指定領域内の最大空円を求められます。",
+    "details": ["delaunay.html", "voronoi.html"]
   },
-  "geometry/voronoi.hpp": {
-    "detail": "voronoi.html"
-  },
-  "geometry/power_diagram.hpp": {
+  "geometry/float/power_diagram.hpp": {
     "detail": "power_diagram.html"
-  },
-  "geometry/minimum_enclosing_circle.hpp": {
-    "detail": "minimum_enclosing_circle.html"
-  },
-  "geometry/maximum_inscribed_circle.hpp": {
-    "detail": "maximum_inscribed_circle.html"
   },
   "data_structure/kd_tree.hpp": {
     "detail": "kd_tree.html"
   },
-  "geometry/directed_line_enumeration.hpp": {
+  "geometry/float/directed_line_enumeration.hpp": {
     "detail": "directed_line_enumeration.html"
   },
   "geometry/integer/base.hpp": {

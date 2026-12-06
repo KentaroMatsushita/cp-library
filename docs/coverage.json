@@ -63,7 +63,7 @@
     "geometry/float/base.hpp"
   ],
   "verify/geometry_algorithms.test.cpp": [
-    "geometry/algorithms.hpp",
+    "geometry/float/algorithms.hpp",
     "geometry/float/base.hpp"
   ],
   "verify/audit.test.cpp": [
@@ -79,20 +79,16 @@
     "geometry/float/base.hpp"
   ],
   "verify/geometry_compat.test.cpp": [
-    "geometry/float/geometry.hpp",
     "geometry/float/base.hpp",
-    "geometry/algorithms.hpp",
-    "geometry/delaunay.hpp",
-    "geometry/voronoi.hpp",
-    "geometry/power_diagram.hpp"
+    "geometry/float/algorithms.hpp",
+    "geometry/float/delaunay.hpp",
+    "geometry/float/power_diagram.hpp"
   ],
   "verify/geometry_compat_reverse.test.cpp": [
-    "geometry/float/geometry.hpp",
     "geometry/float/base.hpp",
-    "geometry/algorithms.hpp",
-    "geometry/delaunay.hpp",
-    "geometry/voronoi.hpp",
-    "geometry/power_diagram.hpp"
+    "geometry/float/algorithms.hpp",
+    "geometry/float/delaunay.hpp",
+    "geometry/float/power_diagram.hpp"
   ],
   "verify/geometry_review.test.cpp": [
     "geometry/float/base.hpp"
@@ -104,36 +100,34 @@
     "modular/modint1.cpp"
   ],
   "verify/delaunay.test.cpp": [
-    "geometry/delaunay.hpp",
+    "geometry/float/delaunay.hpp",
     "geometry/float/base.hpp"
   ],
   "verify/voronoi.test.cpp": [
-    "geometry/voronoi.hpp",
-    "geometry/delaunay.hpp",
+    "geometry/float/delaunay.hpp",
     "geometry/float/base.hpp"
   ],
   "verify/voronoi_review.test.cpp": [
-    "geometry/voronoi.hpp",
-    "geometry/delaunay.hpp",
+    "geometry/float/delaunay.hpp",
     "geometry/float/base.hpp"
   ],
   "verify/power_diagram.test.cpp": [
-    "geometry/power_diagram.hpp",
+    "geometry/float/power_diagram.hpp",
     "geometry/float/base.hpp"
   ],
   "verify/minimum_enclosing_circle.test.cpp": [
-    "geometry/minimum_enclosing_circle.hpp",
+    "geometry/float/algorithms.hpp",
     "geometry/float/base.hpp"
   ],
   "verify/maximum_inscribed_circle.test.cpp": [
-    "geometry/maximum_inscribed_circle.hpp",
+    "geometry/float/algorithms.hpp",
     "geometry/float/base.hpp"
   ],
   "verify/kd_tree.test.cpp": [
     "data_structure/kd_tree.hpp"
   ],
   "verify/directed_line_enumeration.test.cpp": [
-    "geometry/directed_line_enumeration.hpp"
+    "geometry/float/directed_line_enumeration.hpp"
   ],
   "verify/halfplane_feasible.test.cpp": [
     "geometry/float/base.hpp",
@@ -142,26 +136,29 @@
   ],
   "verify/rational_algorithms.test.cpp": [
     "geometry/float/base.hpp",
-    "geometry/algorithms.hpp",
+    "geometry/float/algorithms.hpp",
     "data_structure/kd_tree.hpp",
-    "fraction/rational.hpp"
+    "fraction/rational.hpp",
+    "geometry/integer/algorithms.hpp"
   ],
   "verify/rational_topology.test.cpp": [
-    "geometry/delaunay.hpp",
-    "geometry/voronoi.hpp",
-    "geometry/power_diagram.hpp",
-    "geometry/directed_line_enumeration.hpp",
+    "geometry/float/delaunay.hpp",
+    "geometry/float/power_diagram.hpp",
+    "geometry/float/directed_line_enumeration.hpp",
     "geometry/float/base.hpp",
-    "fraction/rational.hpp"
+    "fraction/rational.hpp",
+    "geometry/integer/delaunay.hpp",
+    "geometry/integer/power_diagram.hpp",
+    "geometry/integer/directed_line_enumeration.hpp"
   ],
   "verify/rational_circle.test.cpp": [
     "geometry/float/base.hpp",
-    "geometry/minimum_enclosing_circle.hpp",
-    "geometry/maximum_inscribed_circle.hpp",
-    "fraction/rational.hpp"
+    "geometry/float/algorithms.hpp",
+    "fraction/rational.hpp",
+    "geometry/integer/algorithms.hpp"
   ],
   "verify/rational_compat.test.cpp": [
-    "geometry/float/geometry.hpp",
+    "geometry/float/base.hpp",
     "geometry/integer/base.hpp",
     "fraction/rational.hpp",
     "my_template.hpp"

@@ -1,9 +1,9 @@
 {
-  "geometry/directed_line_enumeration.hpp": [
+  "geometry/float/directed_line_enumeration.hpp": [
     "有向直線の列挙・左側点数順",
     "元の入力点 i→j の全順序対と厳密に左側の点数を、双対直線配置から決定的 O(N²) で列挙します。左側点数の安定昇順版と、O(N) 追加メモリの偏角ソート版も提供します。",
     "既定版・点数昇順版は決定的 O(N²) 時間・O(N²) 追加メモリ。既定版の前後表だけで約8N(N+2)bytes、昇順版はさらに順序対バケットが必要。for_each_directed_line_low_memory は O(N² log N) 時間・O(N) 追加メモリ。コールバックの計算量を除く。",
     "C++17・GCC/Clang（__int128が必要）。cp_geometry 名前空間、vector<PointType> の public .x/.y（64bit以下の整数型、または浮動小数点型）を受け取る。コールバックは (開始時の入力添字 i,j,left_count)。i!=j の全 N(N−1) 順序対を1回ずつ返し、N<2 は呼び出しなし。左側は厳密な cross>0、共線点は除外。有限座標が必要、判定座標で完全一致の重複点は invalid_argument。通常順は始点 i の入力順・+x 軸からCCW・同方向は j の入力順。同数の昇順記録は通常順を保持。開始時の座標スナップショットを使い、callback が元入力を変更しても走査は不変。戻り値は無視し、callbackの例外は伝播。x/yとも整数型なら signed/unsigned64 全範囲を __int128 で厳密判定（GCC/Clang）。浮動・混合型はReal変換後の座標を使い、非整数経路は Delaunay と共通の二進・FE_TONEAREST・指数範囲条件。 既定版は最初のcallback前に全直線配置を構築する。交点重複を組合せ的に分離した後、元の共線グループで点数を補正する。表のID/配列容量超過はlength_error、確保失敗はbad_allocとなる場合がある。",
-    "#include \"geometry/directed_line_enumeration.hpp\"\nstd::vector<cp_geometry::Point> points{{0,0},{2,0},{0,2},{1,0}};\nstd::size_t no_left=0;\ncp_geometry::for_each_directed_line(points,[&](std::size_t i,std::size_t j,std::size_t left_count){\n    if(left_count==0) ++no_left;\n});\ncp_geometry::for_each_directed_line_by_left_count(points,[&](std::size_t i,std::size_t j,std::size_t left_count){\n    // left_count の非減少順で処理\n});\ncp_geometry::for_each_directed_line_low_memory(points,[&](std::size_t i,std::size_t j,std::size_t left_count){\n    // O(N) 追加メモリで同じ列挙\n});"
+    "#include \"geometry/float/directed_line_enumeration.hpp\"\nstd::vector<cp_geometry::Point> points{{0,0},{2,0},{0,2},{1,0}};\nstd::size_t no_left=0;\ncp_geometry::for_each_directed_line(points,[&](std::size_t i,std::size_t j,std::size_t left_count){\n    if(left_count==0) ++no_left;\n});\ncp_geometry::for_each_directed_line_by_left_count(points,[&](std::size_t i,std::size_t j,std::size_t left_count){\n    // left_count の非減少順で処理\n});\ncp_geometry::for_each_directed_line_low_memory(points,[&](std::size_t i,std::size_t j,std::size_t left_count){\n    // O(N) 追加メモリで同じ列挙\n});"
   ]
 }

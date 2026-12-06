@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "geometry/power_diagram.hpp"
+#include "geometry/float/power_diagram.hpp"
 
 using namespace cp_geometry;
 

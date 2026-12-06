@@ -5,7 +5,7 @@
 <tr><td>convex_polygon_maximum_inscribed_circle(polygon,tolerance,max_iterations)</td><td>凸多角形の境界</td><td>O(N log N + IN)、メモリ O(N)。I は二分探索回数</td></tr>
 </tbody></table>
 <p>どちらも <code>std::optional&lt;InscribedCircleResult&gt;</code> を返します。時計回り・反時計回りを受け付け、連続する同一頂点と末尾に重複した始点を取り除きます。空の入力は <code>nullopt</code>、1点・線分・全点が一直線上の入力は、最初の頂点を中心とする半径0の結果です。</p>
-<pre><code>#include "geometry/maximum_inscribed_circle.hpp"
+<pre><code>#include "geometry/float/algorithms.hpp"
 std::vector&lt;cp_geometry::Point&gt; polygon{{0,0},{4,0},{0,3}};
 auto result = cp_geometry::convex_polygon_maximum_inscribed_circle(polygon, 1e-9L);
 if (result) {

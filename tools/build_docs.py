@@ -74,8 +74,14 @@ def layout(title,body,prefix='',builder=False):
 <main>{body}</main><footer>cp_library</footer>
 <script src="{prefix}assets/main.js?v={asset_versions['main.js']}" defer></script>{extra}</body></html>'''
 
+def category(path):
+    parts=path.split('/')
+    if parts[0]=='geometry':
+        return '/'.join(parts[:2])
+    return parts[0] if len(parts)>1 else 'template'
+
 groups={}
-for path in files: groups.setdefault(path.split('/')[0] if '/' in path else 'template',[]).append(path)
+for path in files: groups.setdefault(category(path),[]).append(path)
 verified=sum(status(p)[1]=='passed' for p in files)
 body=f'''<h1>cp_library</h1>
 <p>競技プログラミング用の C++ ライブラリ。</p>
@@ -85,6 +91,8 @@ body=f'''<h1>cp_library</h1>
 <label class="filter"><input id="documented" type="checkbox"> 現在のテストで確認したものだけ表示</label>
 <p class="verification-note">テスト状況・前提条件・使い方は各ファイルのページに記載しています。</p><p id="empty" hidden>該当するライブラリがありません。</p>'''
 for group, paths in groups.items():
+    if group=='geometry/float':
+        body+='<span id="cat-geometry"></span>'
     body+=f'<section class="group" id="cat-{e(group)}"><h2>{e(group)}</h2><ul>'
     for path in paths:
         item=metadata.get(path,{})
@@ -101,7 +109,7 @@ for path in files:
     item=metadata.get(path,{})
     title=item.get('title',Path(path).stem)
     label,cls=status(path)
-    body=f'<p class="breadcrumb"><a href="../index.html">ライブラリ</a> / {e(path.split("/")[0])}</p><article><h1>{e(path)}</h1><p class="source-title">{e(title)} <span class="badge {cls}">{e(label)}</span></p>'
+    body=f'<p class="breadcrumb"><a href="../index.html">ライブラリ</a> / {e(category(path))}</p><article><h1>{e(path)}</h1><p class="source-title">{e(title)} <span class="badge {cls}">{e(label)}</span></p>'
     include=f'#include "{path}"'
     body+=f'<ul class="source-meta"><li><a href="https://github.com/KentaroMatsushita/cp-library/blob/main/{quote(path)}">View this file on GitHub</a></li><li>Include: <code>{e(include)}</code></li></ul>'
     body+=f'<p><a href="../combine.html?file={quote(path)}">他のファイルとまとめてコピー</a></p>'
@@ -109,8 +117,8 @@ for path in files:
         body+='<p>座標型を選べます：<a href="../guide.html#geometry-scalars">有理数・long double・__float128 の使い方</a>。</p>'
     if item:
         body+=f'<p class="lead">{e(item["summary"])}</p><h2>計算量</h2><p>{e(item["complexity"])}</p><h2>前提条件・戻り値</h2><p>{e(item["contract"])}</p><h2>使い方</h2><pre><code>{e(item["usage"])}</code></pre>'
-        if 'detail' in item:
-            detail=(ROOT/'docs'/item['detail']).resolve()
+        for filename in item.get('details', [item['detail']] if 'detail' in item else []):
+            detail=(ROOT/'docs'/filename).resolve()
             assert detail.is_relative_to((ROOT/'docs').resolve())
             body+=detail.read_text()
         body+='<h2>検証対象</h2>'

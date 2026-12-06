@@ -1,16 +1,360 @@
 #pragma once
-#include "float/base.hpp"
+#include "base.hpp"
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
-#include <cstdint>
-#include <limits>
+#include <deque>
 #include <optional>
-#include <queue>
 #include <stdexcept>
-#include <utility>
-#include <type_traits>
 #include <vector>
+#include <cstdint>
+#include <random>
+#include <utility>
+#include <cmath>
+#include <limits>
+#include <queue>
+#include <type_traits>
+
+namespace cp_geometry {
+
+template<class T=Real>
+struct ClosestPairResultT {
+    std::size_t first, second; // Indices in the original input, first != second.
+    T squared_distance;
+};
+using ClosestPairResult=ClosestPairResultT<Real>;
+
+// O(N log N) time, O(N) extra memory. Empty optional for fewer than two points.
+// Ties are arbitrary. Arithmetic/comparison counts; exact types retain T.
+template<class T=Real>
+std::optional<ClosestPairResultT<T>> closest_pair(const std::vector<PointT<T>>& points) {
+    using Point=PointT<T>;
+    using Result=ClosestPairResultT<T>;
+    struct IndexedPoint { Point point; std::size_t index; };
+    std::vector<IndexedPoint> sorted;
+    sorted.reserve(points.size());
+    for (std::size_t i = 0; i < points.size(); ++i) {
+        if (!is_finite(points[i].x) || !is_finite(points[i].y))
+            throw std::invalid_argument("closest_pair needs finite coordinates");
+        sorted.push_back({points[i], i});
+    }
+    if (points.size() < 2) return std::nullopt;
+    std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) {
+        return a.point.x != b.point.x ? a.point.x < b.point.x : a.point.y < b.point.y;
+    });
+    for (std::size_t i = 1; i < sorted.size(); ++i) {
+        if (sorted[i-1].point.x == sorted[i].point.x && sorted[i-1].point.y == sorted[i].point.y)
+            return Result{sorted[i-1].index, sorted[i].index, T(0)};
+    }
+    Result best{0, 1, norm2(points[0] - points[1])};
+    auto consider = [&](const IndexedPoint& a, const IndexedPoint& b) {
+        T distance = norm2(a.point - b.point);
+        if (distance < best.squared_distance) best = {a.index, b.index, distance};
+    };
+    auto by_y = [](const IndexedPoint& a, const IndexedPoint& b) {
+        return a.point.y != b.point.y ? a.point.y < b.point.y : a.point.x < b.point.x;
+    };
+    std::vector<IndexedPoint> buffer(sorted.size());
+    auto solve = [&](auto&& self, std::size_t left, std::size_t right) -> void {
+        if (right - left <= 3) {
+            for (std::size_t i = left; i < right; ++i)
+                for (std::size_t j = left; j < i; ++j) consider(sorted[i], sorted[j]);
+            std::sort(sorted.begin() + left, sorted.begin() + right, by_y);
+            return;
+        }
+        std::size_t middle = left + (right - left) / 2;
+        T split_x = sorted[middle].point.x;
+        self(self, left, middle);
+        self(self, middle, right);
+        std::merge(sorted.begin() + left, sorted.begin() + middle,
+                   sorted.begin() + middle, sorted.begin() + right,
+                   buffer.begin() + left, by_y);
+        std::copy(buffer.begin() + left, buffer.begin() + right, sorted.begin() + left);
+        // The same buffer now holds the y-sorted strip. Packing bounds the
+        // number of earlier points within sqrt(best.squared_distance).
+        std::size_t count = 0;
+        for (std::size_t i = left; i < right; ++i) {
+            T dx = sorted[i].point.x - split_x;
+            if (dx * dx >= best.squared_distance) continue;
+            for (std::size_t j = count; j > 0; --j) {
+                T dy = sorted[i].point.y - buffer[left + j - 1].point.y;
+                if (dy * dy >= best.squared_distance) break;
+                consider(sorted[i], buffer[left + j - 1]);
+            }
+            buffer[left + count++] = sorted[i];
+        }
+    };
+    solve(solve, 0, sorted.size());
+    return best;
+}
+
+namespace algorithms_detail {
+template<class T>
+void rotate_bottommost(std::vector<PointT<T>>& polygon) {
+    if (polygon.empty()) return;
+    auto first = std::min_element(polygon.begin(), polygon.end(), [](const PointT<T>& a, const PointT<T>& b) {
+        return a.y != b.y ? a.y < b.y : a.x < b.x;
+    });
+    std::rotate(polygon.begin(), first, polygon.end());
+}
+
+// The input is already a convex boundary in CCW order. Remove redundant
+// collinear vertices in linear time, including the closing two corners.
+template<class T>
+std::vector<PointT<T>> strict_boundary(const std::vector<PointT<T>>& polygon) {
+    using Point=PointT<T>;
+    std::deque<Point> boundary;
+    for (const Point& point : polygon) {
+        if (!boundary.empty() && near(boundary.back(), point)) continue;
+        while (boundary.size() > 1 &&
+               sign(cross(boundary.back() - boundary[boundary.size()-2], point - boundary.back())) <= 0)
+            boundary.pop_back();
+        boundary.push_back(point);
+    }
+    if (boundary.size() > 1 && near(boundary.front(), boundary.back())) boundary.pop_back();
+    while (boundary.size() > 2) {
+        if (sign(cross(boundary.back() - boundary[boundary.size()-2], boundary.front() - boundary.back())) <= 0) {
+            boundary.pop_back();
+        } else if (sign(cross(boundary.front() - boundary.back(), boundary[1] - boundary.front())) <= 0) {
+            boundary.pop_front();
+        } else break;
+    }
+    std::vector<Point> result(boundary.begin(), boundary.end());
+    rotate_bottommost(result);
+    return result;
+}
+} // namespace algorithms_detail
+
+// O(N+M), including degeneracies. Inputs must be strict CCW convex boundaries
+// without a repeated closing vertex, or an empty/one-point/two-point hull.
+// Result is strict CCW, starting at its minimum (y,x) vertex.
+template<class T=Real>
+std::vector<PointT<T>> minkowski_sum_convex(std::vector<PointT<T>> a, std::vector<PointT<T>> b) {
+    using Point=PointT<T>;
+    if (a.empty() || b.empty()) return {};
+    algorithms_detail::rotate_bottommost(a);
+    algorithms_detail::rotate_bottommost(b);
+    if (a.size() == 1) {
+        for (auto& point : b) point = point + a[0];
+        return b;
+    }
+    if (b.size() == 1) {
+        for (auto& point : a) point = point + b[0];
+        return a;
+    }
+    std::vector<Point> result;
+    result.reserve(a.size() + b.size());
+    std::size_t i = 0, j = 0;
+    while (i < a.size() || j < b.size()) {
+        result.push_back(a[i % a.size()] + b[j % b.size()]);
+        if (i == a.size()) { ++j; continue; }
+        if (j == b.size()) { ++i; continue; }
+        Point u = a[(i+1) % a.size()] - a[i];
+        Point v = b[(j+1) % b.size()] - b[j];
+        if (angle_less(u, v)) ++i;
+        else if (angle_less(v, u)) ++j;
+        else { ++i; ++j; }
+    }
+    return algorithms_detail::strict_boundary(result);
+}
+
+// Arbitrary point clouds are first replaced by their convex hulls.
+// O(N log N + M log M); this is the sum of convex hulls, not a nonconvex union.
+template<class T=Real>
+std::vector<PointT<T>> minkowski_sum(std::vector<PointT<T>> a, std::vector<PointT<T>> b) {
+    return minkowski_sum_convex(convex_hull(std::move(a)), convex_hull(std::move(b)));
+}
+
+// Area centroid of a simple polygon, in either orientation. O(N).
+// Zero area is rejected exactly for rational types, with eps for floating types.
+template<class T=Real>
+PointT<T> polygon_centroid(const std::vector<PointT<T>>& polygon) {
+    static_assert(!std::numeric_limits<T>::is_integer,"polygon_centroid requires rational or floating-point coordinates");
+    using Point=PointT<T>;
+    if (polygon.size() < 3) throw std::invalid_argument("polygon_centroid needs positive area");
+    Point origin = polygon[0], moment{};
+    T twice_area = 0;
+    for (std::size_t i = 1; i + 1 < polygon.size(); ++i) {
+        Point a = polygon[i] - origin, b = polygon[i+1] - origin;
+        T triangle_area = cross(a, b);
+        twice_area += triangle_area;
+        moment = moment + (a + b) * triangle_area;
+    }
+    if (scalar_abs(twice_area) <= tolerance<T>()) throw std::invalid_argument("polygon_centroid needs positive area");
+    return origin + moment / (T(3) * twice_area);
+}
+
+// Closed segments, including point segments. O(1).
+template<class T=Real>
+T squared_segment_segment_distance(const PointT<T>& a, const PointT<T>& b,
+                                  const PointT<T>& c, const PointT<T>& d) {
+    if (segments_intersect(a, b, c, d)) return 0;
+    return (std::min)({squared_segment_distance(a, b, c), squared_segment_distance(a, b, d),
+                       squared_segment_distance(c, d, a), squared_segment_distance(c, d, b)});
+}
+
+// The distance need not be rational; request its square for an exact result.
+template<class T=Real>
+auto segment_segment_distance(const PointT<T>& a, const PointT<T>& b,
+                              const PointT<T>& c, const PointT<T>& d) {
+    const T squared=squared_segment_segment_distance(a,b,c,d);
+    if constexpr (is_floating_v<T>) return scalar_sqrt(squared);
+    else return scalar_sqrt(approximate(squared));
+}
+
+// Reflection of a point across an infinite line. O(1).
+template<class T=Real>
+PointT<T> reflection(const LineT<T>& line, const PointT<T>& point) {
+    return projection(line, point) * T(2) - point;
+}
+
+} // namespace cp_geometry
+
+namespace cp_geometry {
+namespace minimum_circle_detail {
+template<class T> struct FloatingKernel {
+    using Disk = CircleT<T>;
+    Disk singleton(const PointT<T>& point) const { return {point,T(0)}; }
+    bool contains(const Disk& circle, const PointT<T>& point) const {
+        const T distance = scalar_hypot(point.x-circle.center.x,point.y-circle.center.y);
+        const T magnitude = scalar_fmax(T(1),scalar_fmax(distance,circle.radius));
+        return distance <= circle.radius+T(16)*ScalarTraits<T>::epsilon()*magnitude;
+    }
+    Disk diameter(const PointT<T>& first,const PointT<T>& second) const {
+        const auto difference = second-first;
+        return {first+difference/T(2),scalar_hypot(difference.x,difference.y)/T(2)};
+    }
+    Disk through_three(const PointT<T>& first,const PointT<T>& second,const PointT<T>& third) const {
+        const auto second_difference = second-first, third_difference = third-first;
+        const T scale = scalar_fmax(
+            scalar_fmax(scalar_abs(second_difference.x),scalar_abs(second_difference.y)),
+            scalar_fmax(scalar_abs(third_difference.x),scalar_abs(third_difference.y)));
+        if (scale == 0) return singleton(first);
+        const auto second_scaled = second_difference/scale, third_scaled = third_difference/scale;
+        const T determinant = T(2)*cross(second_scaled,third_scaled);
+        if (determinant == 0) {
+            Disk best = diameter(first,second);
+            for (const Disk& candidate : {diameter(first,third),diameter(second,third)})
+                if (candidate.radius > best.radius) best = candidate;
+            return best;
+        }
+        const auto offset = (perpendicular(second_scaled)*norm2(third_scaled)-
+                             perpendicular(third_scaled)*norm2(second_scaled))/determinant*scale;
+        const auto center = first+offset;
+        const T radius = scalar_hypot(offset.x,offset.y);
+        if (!is_finite(center.x) || !is_finite(center.y) || !is_finite(radius))
+            throw std::overflow_error("minimum enclosing circle circumcenter is out of range");
+        return {center,radius};
+    }
+};
+template<class T> struct ExactKernel {
+    using Disk = SquaredCircleT<T>;
+    Disk singleton(const PointT<T>& point) const { return {point,T(0)}; }
+    bool contains(const Disk& circle,const PointT<T>& point) const {
+        return norm2(point-circle.center) <= circle.radius_squared;
+    }
+    Disk diameter(const PointT<T>& first,const PointT<T>& second) const {
+        return circle_from_diameter_squared(first,second);
+    }
+    Disk through_three(const PointT<T>& first,const PointT<T>& second,const PointT<T>& third) const {
+        if (cross(second-first,third-first) != 0) return circumcircle_squared(first,second,third);
+        Disk best = diameter(first,second);
+        for (const Disk& candidate : {diameter(first,third),diameter(second,third)})
+            if (candidate.radius_squared > best.radius_squared) best = candidate;
+        return best;
+    }
+};
+// One incremental algorithm shared by the floating and exact kernels.
+// Forced boundary triples use their circumcircle, even for obtuse triangles.
+template<class T,class Kernel>
+inline typename Kernel::Disk incremental(std::vector<PointT<T>>& points,
+                                         std::uint64_t seed,const Kernel& kernel) {
+    std::mt19937_64 random_engine(seed);
+    std::shuffle(points.begin(),points.end(),random_engine);
+    auto circle = kernel.singleton(points.front());
+    for (std::size_t first = 0; first < points.size(); ++first) {
+        if (kernel.contains(circle,points[first])) continue;
+        circle = kernel.singleton(points[first]);
+        for (std::size_t second = 0; second < first; ++second) {
+            if (kernel.contains(circle,points[second])) continue;
+            circle = kernel.diameter(points[first],points[second]);
+            for (std::size_t third = 0; third < second; ++third)
+                if (!kernel.contains(circle,points[third]))
+                    circle = kernel.through_three(points[first],points[second],points[third]);
+        }
+    }
+    return circle;
+}
+template<class T>
+inline std::optional<CircleT<T>> floating_minimum(std::vector<PointT<T>> points,std::uint64_t seed) {
+    for (const auto& point : points)
+        if (!is_finite(point.x) || !is_finite(point.y))
+            throw std::invalid_argument("minimum enclosing circle needs finite points");
+    if (points.empty()) return std::nullopt;
+    const auto origin = points.front();
+    T scale = 0;
+    std::vector<PointT<T>> normalized;
+    normalized.reserve(points.size());
+    for (const auto& point : points) {
+        const auto difference = point-origin;
+        if (!is_finite(difference.x) || !is_finite(difference.y))
+            throw std::overflow_error("minimum enclosing circle point span is out of range");
+        scale = scalar_fmax(scale,scalar_fmax(scalar_abs(difference.x),scalar_abs(difference.y)));
+        normalized.push_back(difference);
+    }
+    if (scale == 0) return CircleT<T>(origin,T(0));
+    for (auto& point : normalized) point = point/scale;
+    const auto circle = incremental(normalized,seed,FloatingKernel<T>{});
+    const auto center = origin+circle.center*scale;
+    if (!is_finite(center.x) || !is_finite(center.y))
+        throw std::overflow_error("minimum enclosing circle center is out of range");
+    // Restoring the center rounds; recompute against original points.
+    T radius = 0;
+    for (const auto& point : points)
+        radius = scalar_fmax(radius,scalar_hypot(point.x-center.x,point.y-center.y));
+    if (!is_finite(radius)) throw std::overflow_error("minimum enclosing circle radius is out of range");
+    return CircleT<T>(center,radius);
+}
+} // namespace minimum_circle_detail
+
+// Numerical result: retain floating T (including __float128), approximate Rational
+// as Real. Expected O(N), worst O(N^3), O(N) storage; no recursion.
+template<class T>
+inline std::optional<CircleT<floating_t<T>>> minimum_enclosing_circle(
+        std::vector<PointT<T>> points,std::uint64_t seed = 0x8b5ad4cef1372960ULL) {
+    if constexpr (is_floating_v<T>) {
+        return minimum_circle_detail::floating_minimum(std::move(points),seed);
+    } else {
+        std::vector<Point> converted;
+        converted.reserve(points.size());
+        for (const auto& point : points) converted.push_back(point_cast<Real>(point));
+        return minimum_circle_detail::floating_minimum(std::move(converted),seed);
+    }
+}
+// Exact for ordered fields such as Rational: center and squared radius stay in T.
+// Complexity counts field operations; arbitrary-precision bit costs are additional.
+template<class T>
+inline std::optional<SquaredCircleT<T>> minimum_enclosing_circle_squared(
+        std::vector<PointT<T>> points,std::uint64_t seed = 0x8b5ad4cef1372960ULL) {
+    require_field<T>();
+    if (points.empty()) return std::nullopt;
+    if constexpr (is_floating_v<T>) {
+        const auto circle = minimum_circle_detail::floating_minimum(points,seed);
+        T squared = 0;
+        for (const auto& point : points) squared = scalar_fmax(squared,norm2(point-circle->center));
+        if (!is_finite(squared)) throw std::overflow_error("minimum enclosing squared radius is out of range");
+        return SquaredCircleT<T>(circle->center,squared);
+    } else {
+        for (const auto& point : points)
+            if (!is_finite(point.x) || !is_finite(point.y))
+                throw std::invalid_argument("minimum enclosing circle needs finite points");
+        return minimum_circle_detail::incremental(points,seed,minimum_circle_detail::ExactKernel<T>{});
+    }
+}
+inline std::optional<Circle> minimum_enclosing_circle(
+        std::vector<Point> points,std::uint64_t seed = 0x8b5ad4cef1372960ULL) {
+    return minimum_circle_detail::floating_minimum(std::move(points),seed);
+}
+} // namespace cp_geometry
 
 namespace cp_geometry {
 

@@ -475,7 +475,7 @@ class Bundler:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('source', nargs='+', help='Published paths, e.g. geometry/voronoi.hpp geometry/float/base.hpp')
+    parser.add_argument('source', nargs='+', help='Published paths, e.g. geometry/float/delaunay.hpp geometry/float/base.hpp')
     parser.add_argument('-o', '--output', type=Path)
     include_mode = parser.add_mutually_exclusive_group()
     include_mode.add_argument('--keep-system-includes', action='store_true',

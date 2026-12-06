@@ -1,9 +1,0 @@
-{
-  "geometry/maximum_inscribed_circle.hpp": [
-    "最大内接円（凸・一般単純多角形）",
-    "円全体が多角形に含まれる最大半径を探索。凸版は半平面オフセットと二分探索、一般版は符号付き距離の上界による分枝限定。",
-    "凸版 O(N log N + IN) 時間・O(N) メモリ（I は判定回数）。一般版 O(QN + Q log Q) 時間・O(N+Q) メモリ（Q は評価セル数）。",
-    "C++17・cp_geometry。CW/CCW、連続する重複・始点重複・辺上中間頂点に対応。空は nullopt、全点一直線なら半径0。一般版は穴のない単純多角形が前提。凸版は凹形状を拒否し凸包へ置換しない。半径の絶対誤差と探索上限を指定し、上界・converged を必ず確認する。保証は浮動小数点誤差の制約を受ける。",
-    "#include \"geometry/maximum_inscribed_circle.hpp\"\nstd::vector<cp_geometry::Point> p{{0,0},{4,0},{0,3}};\nauto a = cp_geometry::convex_polygon_maximum_inscribed_circle(p,1e-9L);\nauto b = cp_geometry::maximum_inscribed_circle(p,1e-6L,1000000);\nif (b && b->converged) { auto radius=b->radius; }"
-  ]
-}

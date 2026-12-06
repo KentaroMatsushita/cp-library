@@ -8,7 +8,7 @@
 <tr><td>edges</td><td>三角形分割の無向辺を (小さい添字,大きい添字) で重複なく辞書順に格納します。</td></tr>
 <tr><td>hull</td><td>凸包の境界上の site を反時計回りに並べます。辺の途中にある点も含みます。全点が一直線上なら、全 site を辞書順に並べます。</td></tr>
 </tbody></table>
-<pre><code>#include "geometry/delaunay.hpp"
+<pre><code>#include "geometry/float/delaunay.hpp"
 std::vector&lt;cp_geometry::Point&gt; p{{0,0},{2,0},{0,2},{0,0}};
 auto dt = cp_geometry::delaunay_triangulation(p);
 // dt.sites.size() == 3

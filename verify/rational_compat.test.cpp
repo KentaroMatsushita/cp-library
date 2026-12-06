@@ -1,6 +1,7 @@
 #include "my_template.hpp"
 #include "geometry/integer/base.hpp"
-#include "geometry/float/geometry.hpp"
+#include "geometry/integer/algorithms.hpp"
+#include "geometry/integer/delaunay.hpp"
 #include <cassert>
 #include <type_traits>
 

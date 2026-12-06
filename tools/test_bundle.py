@@ -390,10 +390,20 @@ int main() {
 #endif
 }
 '''
-    pasted_headers = ('geometry/float/geometry.hpp', 'geometry/minimum_enclosing_circle.hpp',
-                      'geometry/maximum_inscribed_circle.hpp', 'data_structure/kd_tree.hpp',
-                      'geometry/directed_line_enumeration.hpp', 'geometry/integer/base.hpp',
-                      'heuristic/search.hpp')
+    pasted_headers = (
+        'geometry/float/base.hpp',
+        'geometry/float/algorithms.hpp',
+        'geometry/float/delaunay.hpp',
+        'geometry/float/power_diagram.hpp',
+        'geometry/float/directed_line_enumeration.hpp',
+        'geometry/integer/base.hpp',
+        'geometry/integer/algorithms.hpp',
+        'geometry/integer/delaunay.hpp',
+        'geometry/integer/power_diagram.hpp',
+        'geometry/integer/directed_line_enumeration.hpp',
+        'data_structure/kd_tree.hpp',
+        'heuristic/search.hpp',
+    )
     combined = '#include "my_template.hpp"\n'
     combined += ''.join('#include "'+header+'"\n' for header in pasted_headers)
     combined += entry_body
@@ -431,7 +441,7 @@ int main() {
 
     # Multiple selected roots share preprocessing state. The ordinary floating
     # include-free workflow must need neither quadmath.h nor a quadmath link.
-    selected = ['geometry/float/base.hpp', 'geometry/directed_line_enumeration.hpp']
+    selected = ['geometry/float/base.hpp', 'geometry/float/directed_line_enumeration.hpp']
     ordinary_body = '''using namespace cp_geometry;
 int main() {
     const std::vector<HalfPlane> constraints{{1,0,2},{-1,0,0},{0,1,3},{0,-1,0}};
@@ -468,7 +478,7 @@ int main() {
 def fixed_rationals(directory, bundler, raw_template):
     """Fixed integer backends compose with geometry without Boost or quadmath."""
     entries = ['fraction/rational_base.hpp', 'geometry/float/base.hpp',
-               'geometry/directed_line_enumeration.hpp']
+               'geometry/float/directed_line_enumeration.hpp']
     body = '''using namespace cp_geometry;
 template<class Q> void check_fixed_rational() {
     using P=PointT<Q>;
@@ -521,7 +531,7 @@ def command_line(directory):
     """The CLI defaults to a standard-header bundle; include-free is explicit."""
     bundler = Bundler()
     for entries in (['geometry/float/base.hpp'],
-                    ['geometry/float/base.hpp', 'geometry/directed_line_enumeration.hpp'],
+                    ['geometry/float/base.hpp', 'geometry/float/directed_line_enumeration.hpp'],
                     ['geometry/float/base.hpp', 'geometry/float/base.hpp', 'geometry/float/base.hpp']):
         for keep in (True, False):
             command = [sys.executable, str(ROOT/'tools/bundle.py'), *entries]
@@ -568,7 +578,7 @@ int main() {
 '''
     for template in (False, True):
         original = ('#include "my_template.hpp"\n' if template else '#include <cassert>\n')
-        original += '#include "geometry/float/base.hpp"\n#include "geometry/directed_line_enumeration.hpp"\n'+body
+        original += '#include "geometry/float/base.hpp"\n#include "geometry/float/directed_line_enumeration.hpp"\n'+body
         main_path.write_text(original, encoding='utf-8')
         expected = SubmissionBundler(main_path).submission()
         command = [sys.executable, str(ROOT/'tools/bundle_submission.py'), str(main_path)]

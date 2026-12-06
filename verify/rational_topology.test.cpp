@@ -1,8 +1,7 @@
 #include "fraction/rational.hpp"
-#include "geometry/delaunay.hpp"
-#include "geometry/directed_line_enumeration.hpp"
-#include "geometry/power_diagram.hpp"
-#include "geometry/voronoi.hpp"
+#include "geometry/integer/delaunay.hpp"
+#include "geometry/integer/directed_line_enumeration.hpp"
+#include "geometry/integer/power_diagram.hpp"
 #include <algorithm>
 #include <array>
 #include <cassert>

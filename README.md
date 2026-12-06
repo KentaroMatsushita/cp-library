@@ -12,7 +12,15 @@
 
 C++17 で使えます。実数版の基本テンプレートは `geometry/float/base.hpp` の1ファイルです。点・直線・線分・多角形・凸包・円・半平面交差を含むので、公開ページの **Copy** でそのまま貼り付けられます。整数・有理数の厳密版は `geometry/integer/base.hpp` を読み込むか、公開ページの **Bundle** で自前の有理数型ごとコピーできます。
 
-Delaunay は `geometry/delaunay.hpp`、Voronoi は `geometry/voronoi.hpp`、Power Diagram は `geometry/power_diagram.hpp` を必要に応じて追加します。これらは実数版と厳密版で共用します。`geometry/float/geometry.hpp` は従来の一括読み込み用です。
+`geometry/float/`（実数）と `geometry/integer/`（整数・有理数）には、同じ構成のヘッダが5つずつあります。使う版のフォルダから必要なヘッダを読み込みます。
+
+| ヘッダ | 機能 |
+| --- | --- |
+| `base.hpp` | 基本幾何、凸包、円、半平面交差 |
+| `algorithms.hpp` | 最近点対、Minkowski 和、重心、最小包含円、最大内接円 |
+| `delaunay.hpp` | Delaunay 三角形分割、Voronoi 図、最大空円 |
+| `power_diagram.hpp` | Power Diagram、重み付き Voronoi セル |
+| `directed_line_enumeration.hpp` | 有向直線と左側点数の列挙 |
 
 ```cpp
 #include "geometry/float/base.hpp"
@@ -38,7 +46,7 @@ auto squared = p.distance2(q);
 両版で点の `dot`、`cross`、`norm2`、`distance2`、`perpendicular` をメンバー関数として使えます。向き判定、線分交差、射影、面積、内外判定、凸包は `Geo::` から呼べます。厳密版では整数座標も有理数として扱い、交点などで分数が出ても値を保持します。既定は Boost の多倍長整数で、`ExactGeometry<long long>` は固定幅です。実数版の既定は `long double` です。
 
 ```cpp
-#include "geometry/float/geometry.hpp"
+#include "geometry/float/base.hpp"
 namespace cg=cp_geometry;
 
 int main() {
@@ -65,7 +73,7 @@ int main() {
 
 ```cpp
 #include "geometry/integer/base.hpp"
-#include "geometry/float/geometry.hpp"
+#include "geometry/integer/algorithms.hpp"
 namespace cg=cp_geometry;
 using Q=cg::Rational;
 std::vector<cg::PointT<Q>> p{{0,0},{Q(1,3),0},{0,Q(1,7)}};
@@ -102,8 +110,8 @@ auto state=cp_geometry::half_plane_feasible(h);
 ## Voronoi / Delaunay
 
 ```cpp
-#include "geometry/voronoi.hpp"
-#include "geometry/power_diagram.hpp"
+#include "geometry/float/delaunay.hpp"
+#include "geometry/float/power_diagram.hpp"
 namespace cg=cp_geometry;
 
 std::vector<cg::Point> sites{{-1,0},{1,0},{0,2}};
@@ -151,9 +159,9 @@ auto beam=cp_search::beam_search<int,int>(state,{100,20},
 追加の自己完結した C++17 ヘッダ:
 
 - `data_structure/kd_tree.hpp`: 最近点・k 近傍・閉矩形内の列挙と個数・閉円板検索。`cp_spatial::KDTree2D`、元の入力 ID を保持。
-- `geometry/minimum_enclosing_circle.hpp`: 点集合の最小包含円。ランダム増分法で期待 O(N)。
-- `geometry/maximum_inscribed_circle.hpp`: 凸多角形 O(N log N + IN) と一般単純多角形の最大内接円。円板全体を内部に収め、半径の絶対誤差と探索上限を指定。`upper_bound` と `converged` で終了状態を確認できます。
-- `geometry/directed_line_enumeration.hpp`: 全 N(N−1) 有向ペアと厳密に左側の点数を `callback(i,j,left_count)` で走査。通常版 `for_each_directed_line` と点数昇順版 `for_each_directed_line_by_left_count` は O(N²) 時間・O(N²) 追加メモリ。省メモリ版 `for_each_directed_line_low_memory` は O(N² log N) 時間・O(N) 追加メモリ。共線点は除外し、重複座標は例外。整数型の点なら signed/unsigned64 全範囲を厳密に判定します（GCC/Clang）。
+- `geometry/float/algorithms.hpp`: 点集合の最小包含円。ランダム増分法で期待 O(N)。
+- `geometry/float/algorithms.hpp`: 凸多角形 O(N log N + IN) と一般単純多角形の最大内接円。円板全体を内部に収め、半径の絶対誤差と探索上限を指定。`upper_bound` と `converged` で終了状態を確認できます。
+- `geometry/float/directed_line_enumeration.hpp`: 全 N(N−1) 有向ペアと厳密に左側の点数を `callback(i,j,left_count)` で走査。通常版 `for_each_directed_line` と点数昇順版 `for_each_directed_line_by_left_count` は O(N²) 時間・O(N²) 追加メモリ。省メモリ版 `for_each_directed_line_low_memory` は O(N² log N) 時間・O(N) 追加メモリ。共線点は除外し、重複座標は例外。整数型の点なら signed/unsigned64 全範囲を厳密に判定します（GCC/Clang）。
 
 必要環境は Python 3.10+ と GCC の C++20。テストとBundleのコンパイルは既定で `-std=c++20`、新しいヘッダは C++17 でも検証します。追加の Python パッケージや外部ジャッジ接続は不要です。一部の既存 SIMD ライブラリのテストには AVX2/BMI2/POPCNT が必要です。
 
@@ -166,13 +174,13 @@ python3 tools/check_docs.py
 python3 -m http.server 8000 --directory _site
 ```
 
-ローカルでも `python3 tools/bundle.py geometry/float/base.hpp geometry/directed_line_enumeration.hpp -o bundled.cpp` のように複数指定できます。幾何全体なら `geometry/float/geometry.hpp`。標準ヘッダを先に読み込む場合だけ `--no-system-includes` を付けます。個別に作ったBundleを複数連結せず、同時に必要なものを1回でまとめてください。普通の浮動小数点の幾何にquadmathは不要で、`__float128` の数学関数を使う場合は貼付前の `quadmath.h` と `-lquadmath` が必要です。
+ローカルでも `python3 tools/bundle.py geometry/float/base.hpp geometry/float/directed_line_enumeration.hpp -o bundled.cpp` のように複数指定できます。標準ヘッダを先に読み込む場合だけ `--no-system-includes` を付けます。個別に作ったBundleを複数連結せず、同時に必要なものを1回でまとめてください。普通の浮動小数点の幾何にquadmathは不要で、`__float128` の数学関数を使う場合は貼付前の `quadmath.h` と `-lquadmath` が必要です。
 
 普段は必要なヘッダを `#include` して開発し、提出時に main ごと展開する方法も使えます。
 
 ```cpp
 #include "geometry/float/base.hpp"
-#include "geometry/directed_line_enumeration.hpp"
+#include "geometry/float/directed_line_enumeration.hpp"
 // あとは普段どおり main を書く
 ```
 

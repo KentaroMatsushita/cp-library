@@ -9,10 +9,15 @@ ROOT=Path(__file__).resolve().parents[1]
 headers=['heuristic/search_common.hpp','heuristic/beam_search.hpp',
          'heuristic/simulated_annealing.hpp','heuristic/search.hpp',
          'fraction/rational_base.hpp','fraction/rational.hpp','geometry/integer/base.hpp',
-         'geometry/float/base.hpp','geometry/algorithms.hpp','geometry/delaunay.hpp',
-         'geometry/voronoi.hpp','geometry/power_diagram.hpp','geometry/float/geometry.hpp',
-         'geometry/minimum_enclosing_circle.hpp','geometry/maximum_inscribed_circle.hpp',
-         'geometry/directed_line_enumeration.hpp',
+         'geometry/float/base.hpp',
+         'geometry/float/algorithms.hpp',
+         'geometry/float/delaunay.hpp',
+         'geometry/float/power_diagram.hpp',
+         'geometry/float/directed_line_enumeration.hpp',
+         'geometry/integer/algorithms.hpp',
+         'geometry/integer/delaunay.hpp',
+         'geometry/integer/power_diagram.hpp',
+         'geometry/integer/directed_line_enumeration.hpp',
          'data_structure/kd_tree.hpp',
          '.vscode/geometry/geometry.hpp','.vscode/geometry/Points.cpp',
          'tree/HLD.cpp','tree/tree_compressing.cpp','tree/tree_util.hpp','data_structure/Wavelet_Matrix.cpp',
@@ -37,7 +42,7 @@ with tempfile.TemporaryDirectory(prefix='cp-headers-') as folder:
     source=temporary/'directed_flags.cpp'
     source.write_text('''#include <cmath>
 #include <limits>
-#include "geometry/directed_line_enumeration.hpp"
+#include "geometry/float/directed_line_enumeration.hpp"
 int main() {
     bool rejected=false;
     try {
@@ -65,8 +70,8 @@ int main() {
     # Detect non-inline functions / header globals that break ordinary linking.
     source_a=temporary/'a.cpp'
     source_b=temporary/'b.cpp'
-    source_a.write_text('#include "geometry/float/geometry.hpp"\nlong double area() {return cp_geometry::circle_area({{0,0},1});}\n')
-    source_b.write_text('#include "geometry/float/geometry.hpp"\nlong double area(); int main() {return area()>0?0:1;}\n')
+    source_a.write_text('#include "geometry/float/base.hpp"\nlong double area() {return cp_geometry::circle_area({{0,0},1});}\n')
+    source_b.write_text('#include "geometry/float/base.hpp"\nlong double area(); int main() {return area()>0?0:1;}\n')
     output=temporary/'linked'
     subprocess.run([compiler,*flags,str(source_a),str(source_b),'-o',str(output)],check=True)
     subprocess.run([str(output)],check=True)

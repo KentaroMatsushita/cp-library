@@ -1,4 +1,4 @@
-#include "geometry/voronoi.hpp"
+#include "geometry/float/delaunay.hpp"
 #include <algorithm>
 #include <array>
 #include <cassert>

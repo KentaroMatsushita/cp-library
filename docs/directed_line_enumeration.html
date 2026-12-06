@@ -1,7 +1,7 @@
 <h2>有向直線の列挙と左側の点数</h2>
 <p>異なる入力点 <code>points[i]</code>、<code>points[j]</code> で決まる有向直線 <code>i → j</code> を列挙し、その<strong>厳密に左側</strong>にある入力点の個数を返します。<code>i != j</code> の全順序対が対象で、コールバックは合計 <code>N(N−1)</code> 回呼ばれます。</p>
 <p>左側の条件は <code>cross(points[j]-points[i], points[k]-points[i]) &gt; 0</code> です。i、j 自身と、直線上にある他の点は数えません。点数は <code>0..N−2</code>。0点・1点の入力ではコールバックを呼びません。</p>
-<pre><code>#include "geometry/directed_line_enumeration.hpp"
+<pre><code>#include "geometry/float/directed_line_enumeration.hpp"
 namespace cg = cp_geometry;
 std::vector&lt;cg::Point&gt; points{{0,0},{2,0},{0,2},{1,0}};
 

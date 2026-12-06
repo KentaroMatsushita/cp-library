@@ -1,6 +1,6 @@
 #include "my_template.hpp"
 #include <sstream>
-#include "geometry/float/geometry.hpp"
+#include "geometry/float/base.hpp"
 #include "data_structure/kd_tree.hpp"
 using namespace cp_geometry;
 
