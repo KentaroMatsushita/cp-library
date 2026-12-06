@@ -1,6 +1,6 @@
 #pragma once
-#include "../fraction/rational.hpp"
-#include "base.hpp"
+#include "../../fraction/rational.hpp"
+#include "../float/base.hpp"
 
 namespace cp_geometry {
 using Rational = cp_arithmetic::Rational;

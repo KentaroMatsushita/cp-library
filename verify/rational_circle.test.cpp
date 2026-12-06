@@ -1,5 +1,5 @@
 #include "fraction/rational.hpp"
-#include "geometry/circle.hpp"
+#include "geometry/float/base.hpp"
 #include "geometry/minimum_enclosing_circle.hpp"
 #include "geometry/maximum_inscribed_circle.hpp"
 #include <algorithm>

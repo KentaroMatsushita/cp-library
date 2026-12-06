@@ -1,6 +1,6 @@
 #pragma once
 #include "rational_base.hpp"
-#include "../geometry/scalar.hpp"
+#include "../geometry/float/base.hpp"
 #include <boost/multiprecision/cpp_int.hpp>
 #include <boost/multiprecision/cpp_bin_float.hpp>
 #if defined(__SIZEOF_FLOAT128__) && defined(QUADMATH_H)

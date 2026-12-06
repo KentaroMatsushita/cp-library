@@ -1,5 +1,5 @@
 #include <bits/stdc++.h>
-#include "geometry/base.hpp"
+#include "geometry/float/base.hpp"
 using namespace std;
 using namespace cp_geometry;
 #define check(b) do {if(!(b)) throw runtime_error(string("geometry failure at line ")+to_string(__LINE__));}while(0)

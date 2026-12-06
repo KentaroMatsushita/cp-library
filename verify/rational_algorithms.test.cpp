@@ -1,4 +1,4 @@
-#include "geometry/rational.hpp"
+#include "geometry/integer/base.hpp"
 #include "geometry/algorithms.hpp"
 #include "data_structure/kd_tree.hpp"
 #include <algorithm>

@@ -32,7 +32,7 @@ auto disk = tree.radius_search({0,0}, 5); // 半径5、境界を含む
 <p>矩形は閉区間です。上下端が一致する線分・1点の範囲も使えます。上下端を逆にすると <code>invalid_argument</code> です。ID の昇順が必要な場合は <code>std::sort(ids.begin(), ids.end())</code> を呼んでください。</p>
 <h2>手元の点型との併用</h2>
 <p>コンストラクタは public な <code>.x</code> と <code>.y</code> を持つ点型の vector も受け取り、座標を long double に変換します。たとえば <code>std::vector&lt;cp_geometry::Point&gt;</code> をそのまま渡せます。KD-tree 自体は幾何ヘッダに依存しません。</p>
-<pre><code>#include "geometry/base.hpp"
+<pre><code>#include "geometry/float/base.hpp"
 #include "data_structure/kd_tree.hpp"
 std::vector&lt;cp_geometry::Point&gt; sites{{0,0},{2,1}};
 cp_spatial::KDTree2D tree(sites);

@@ -15,7 +15,7 @@
 #ifndef CP_RATIONAL_FIXED_ONLY
 #include "fraction/rational.hpp"
 #include "geometry/algorithms.hpp"
-#include "geometry/halfplane.hpp"
+#include "geometry/float/base.hpp"
 #include "geometry/minimum_enclosing_circle.hpp"
 #include "data_structure/kd_tree.hpp"
 // Boost rational arithmetic is an independent test oracle, never production code.

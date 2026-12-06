@@ -8,10 +8,9 @@ import tempfile
 ROOT=Path(__file__).resolve().parents[1]
 headers=['heuristic/search_common.hpp','heuristic/beam_search.hpp',
          'heuristic/simulated_annealing.hpp','heuristic/search.hpp',
-         'geometry/scalar.hpp','fraction/rational_base.hpp','fraction/rational.hpp','geometry/rational.hpp',
-         'geometry/base.hpp','geometry/convex.hpp','geometry/halfplane.hpp',
-         'geometry/circle.hpp','geometry/algorithms.hpp','geometry/delaunay.hpp',
-         'geometry/voronoi.hpp','geometry/power_diagram.hpp','geometry/geometry.hpp',
+         'fraction/rational_base.hpp','fraction/rational.hpp','geometry/integer/base.hpp',
+         'geometry/float/base.hpp','geometry/algorithms.hpp','geometry/delaunay.hpp',
+         'geometry/voronoi.hpp','geometry/power_diagram.hpp','geometry/float/geometry.hpp',
          'geometry/minimum_enclosing_circle.hpp','geometry/maximum_inscribed_circle.hpp',
          'geometry/directed_line_enumeration.hpp',
          'data_structure/kd_tree.hpp',
@@ -66,8 +65,8 @@ int main() {
     # Detect non-inline functions / header globals that break ordinary linking.
     source_a=temporary/'a.cpp'
     source_b=temporary/'b.cpp'
-    source_a.write_text('#include "geometry/geometry.hpp"\nlong double area() {return cp_geometry::circle_area({{0,0},1});}\n')
-    source_b.write_text('#include "geometry/geometry.hpp"\nlong double area(); int main() {return area()>0?0:1;}\n')
+    source_a.write_text('#include "geometry/float/geometry.hpp"\nlong double area() {return cp_geometry::circle_area({{0,0},1});}\n')
+    source_b.write_text('#include "geometry/float/geometry.hpp"\nlong double area(); int main() {return area()>0?0:1;}\n')
     output=temporary/'linked'
     subprocess.run([compiler,*flags,str(source_a),str(source_b),'-o',str(output)],check=True)
     subprocess.run([str(output)],check=True)
@@ -75,7 +74,7 @@ int main() {
     source_b.write_text('#include "heuristic/search.hpp"\nstd::uint64_t search_sample(); int main() {return search_sample()!=0?0:1;}\n')
     subprocess.run([compiler,*flags,str(source_a),str(source_b),'-o',str(output)],check=True)
     subprocess.run([str(output)],check=True)
-    source.write_text('''#include "geometry/rational.hpp"
+    source.write_text('''#include "geometry/integer/base.hpp"
 #include "heuristic/search.hpp"
 #include "my_template.hpp"
 int main() {

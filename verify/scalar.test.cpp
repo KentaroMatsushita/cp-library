@@ -1,4 +1,4 @@
-#include "geometry/scalar.hpp"
+#include "geometry/float/base.hpp"
 #include <cassert>
 #include <cmath>
 #include <iostream>

@@ -1,4 +1,4 @@
-#include "geometry/rational.hpp"
+#include "geometry/integer/base.hpp"
 #include <cassert>
 #include <iostream>
 #include <random>

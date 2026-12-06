@@ -1,5 +1,5 @@
 #pragma once
-#include "../geometry/scalar.hpp"
+#include "../geometry/float/base.hpp"
 
 #include <algorithm>
 #include <array>

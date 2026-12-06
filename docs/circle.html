@@ -1,5 +1,5 @@
 <h2>基本型と構成</h2>
-<p><code>#include "geometry/circle.hpp"</code> だけで使用できます。型・関数は <code>cp_geometry</code> 名前空間にあります。<code>Circle(center,radius)</code> は中心 <code>Point</code> と半径 <code>Real</code> を受け取ります。半径0は1点として扱い、負の半径・非有限値は <code>std::invalid_argument</code> です。</p>
+<p><code>#include "geometry/float/base.hpp"</code> だけで使用できます。型・関数は <code>cp_geometry</code> 名前空間にあります。<code>Circle(center,radius)</code> は中心 <code>Point</code> と半径 <code>Real</code> を受け取ります。半径0は1点として扱い、負の半径・非有限値は <code>std::invalid_argument</code> です。</p>
 <table><thead><tr><th>関数</th><th>意味</th></tr></thead><tbody>
 <tr><td>circle_area(circle)</td><td>円板の面積 πr²</td></tr>
 <tr><td>circle_from_diameter(a,b)</td><td>線分 ab を直径とする円。a=b なら半径0</td></tr>

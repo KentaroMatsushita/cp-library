@@ -13,18 +13,11 @@
     "cp_arithmetic::Rational=RationalT<boost::multiprecision::cpp_int>。整数部分だけBoostを使い、有理数の正規化・四則・比較は自前実装。整数やRational(分子,分母)から構築し分数表示が可能。0除算はstd::domain_error。巨大な分子・分母からの浮動変換も個別のinf/infを避けます。",
     "#include \"fraction/rational.hpp\"\nusing Q=cp_arithmetic::Rational;\nQ x(1,3), y(2,7);\nQ sum=x+y; // 13/21"
   ],
-  "geometry/scalar.hpp": [
-    "幾何の数値型共通処理",
-    "long double・__float128・厳密な有理数の判定と数学関数を共通化します。",
-    "有理数以外は通常 O(1)。",
-    "cp_geometry 名前空間。is_floating_v、ScalarTraits、tolerance、sign、scalar_sqrt/hypot/fma 等。通常の許容幅はlong doubleで1e-12、__float128で1e-30、有理数で0。binary128の数学関数にはGCCと-lquadmathが必要。",
-    "#include \"geometry/scalar.hpp\"\nusing T=__float128;\nT root=cp_geometry::scalar_sqrt(T(2));\nT machine_epsilon=cp_geometry::ScalarTraits<T>::epsilon();"
-  ],
-  "geometry/rational.hpp": [
+  "geometry/integer/base.hpp": [
     "有理数幾何・半平面の整数入力",
     "有理数幾何の型の別名と、整数係数の半平面を厳密に3分類する補助関数。",
     "3分類は期待 O(N log N)、最悪 O(N²) 回の有理数演算・比較。",
     "cp_geometry::Rational、RationalPoint/Line/HalfPlane/ConvexPolygon。half_plane_feasible_integer は HalfPlaneT<Integer> の整数係数を任意精度有理数へ移して判定。入力の64bit積のオーバーフローや浮動小数点化はありません。",
-    "#include \"geometry/rational.hpp\"\nnamespace cg=cp_geometry;\nstd::vector<cg::IntegerHalfPlane> h{{1,0,0},{-1,0,0}};\nauto state=cg::half_plane_feasible_integer(h);\n// HalfPlaneFeasibility::DEGENERATE (直線 x=0)"
+    "#include \"geometry/integer/base.hpp\"\nnamespace cg=cp_geometry;\nstd::vector<cg::IntegerHalfPlane> h{{1,0,0},{-1,0,0}};\nauto state=cg::half_plane_feasible_integer(h);\n// HalfPlaneFeasibility::DEGENERATE (直線 x=0)"
   ]
 }

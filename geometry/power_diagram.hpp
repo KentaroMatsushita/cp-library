@@ -2,8 +2,7 @@
 #include <cstddef>
 #include <stdexcept>
 #include <vector>
-#include "halfplane.hpp"
-#include "circle.hpp"
+#include "float/base.hpp"
 
 namespace cp_geometry {
 

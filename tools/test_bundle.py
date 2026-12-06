@@ -390,9 +390,9 @@ int main() {
 #endif
 }
 '''
-    pasted_headers = ('geometry/geometry.hpp', 'geometry/minimum_enclosing_circle.hpp',
+    pasted_headers = ('geometry/float/geometry.hpp', 'geometry/minimum_enclosing_circle.hpp',
                       'geometry/maximum_inscribed_circle.hpp', 'data_structure/kd_tree.hpp',
-                      'geometry/directed_line_enumeration.hpp', 'geometry/rational.hpp',
+                      'geometry/directed_line_enumeration.hpp', 'geometry/integer/base.hpp',
                       'heuristic/search.hpp')
     combined = '#include "my_template.hpp"\n'
     combined += ''.join('#include "'+header+'"\n' for header in pasted_headers)
@@ -431,7 +431,7 @@ int main() {
 
     # Multiple selected roots share preprocessing state. The ordinary floating
     # include-free workflow must need neither quadmath.h nor a quadmath link.
-    selected = ['geometry/halfplane.hpp', 'geometry/directed_line_enumeration.hpp']
+    selected = ['geometry/float/base.hpp', 'geometry/directed_line_enumeration.hpp']
     ordinary_body = '''using namespace cp_geometry;
 int main() {
     const std::vector<HalfPlane> constraints{{1,0,2},{-1,0,0},{0,1,3},{0,-1,0}};
@@ -446,7 +446,7 @@ int main() {
     for keep in (True, False):
         result = bundler.bundle_many(selected, keep_system_includes=keep)
         require(not result.unresolved, 'Multiple real roots: '+str(result.unresolved))
-        require(result.code.count('#line 1 "geometry/base.hpp"\n') == 1,
+        require(result.code.count('#line 1 "geometry/float/base.hpp"\n') == 1,
                 'Overlapping roots expanded base twice')
         prefix = '#include <cassert>\n' if keep else '#include <bits/stdc++.h>\n'
         compile_run(directory, 'multi_normal_'+str(keep), prefix+result.code+ordinary_body,
@@ -467,7 +467,7 @@ int main() {
 
 def fixed_rationals(directory, bundler, raw_template):
     """Fixed integer backends compose with geometry without Boost or quadmath."""
-    entries = ['fraction/rational_base.hpp', 'geometry/halfplane.hpp',
+    entries = ['fraction/rational_base.hpp', 'geometry/float/base.hpp',
                'geometry/directed_line_enumeration.hpp']
     body = '''using namespace cp_geometry;
 template<class Q> void check_fixed_rational() {
@@ -520,9 +520,9 @@ int main() {
 def command_line(directory):
     """The CLI defaults to a standard-header bundle; include-free is explicit."""
     bundler = Bundler()
-    for entries in (['geometry/base.hpp'],
-                    ['geometry/halfplane.hpp', 'geometry/directed_line_enumeration.hpp'],
-                    ['geometry/halfplane.hpp', 'geometry/base.hpp', 'geometry/halfplane.hpp']):
+    for entries in (['geometry/float/base.hpp'],
+                    ['geometry/float/base.hpp', 'geometry/directed_line_enumeration.hpp'],
+                    ['geometry/float/base.hpp', 'geometry/float/base.hpp', 'geometry/float/base.hpp']):
         for keep in (True, False):
             command = [sys.executable, str(ROOT/'tools/bundle.py'), *entries]
             if not keep:
@@ -542,9 +542,9 @@ def command_line(directory):
             require(output.read_text(encoding='utf-8') == expected.code,
                     'CLI output file differs from stdout/API mode')
     explicit = subprocess.run(
-        [sys.executable, str(ROOT/'tools/bundle.py'), 'geometry/base.hpp', '--keep-system-includes'],
+        [sys.executable, str(ROOT/'tools/bundle.py'), 'geometry/float/base.hpp', '--keep-system-includes'],
         text=True, capture_output=True, check=True, timeout=120)
-    require(explicit.stdout == bundler.bundle('geometry/base.hpp').code,
+    require(explicit.stdout == bundler.bundle('geometry/float/base.hpp').code,
             'The explicit compatibility flag differs from the new default')
 
 
@@ -568,7 +568,7 @@ int main() {
 '''
     for template in (False, True):
         original = ('#include "my_template.hpp"\n' if template else '#include <cassert>\n')
-        original += '#include "geometry/halfplane.hpp"\n#include "geometry/directed_line_enumeration.hpp"\n'+body
+        original += '#include "geometry/float/base.hpp"\n#include "geometry/directed_line_enumeration.hpp"\n'+body
         main_path.write_text(original, encoding='utf-8')
         expected = SubmissionBundler(main_path).submission()
         command = [sys.executable, str(ROOT/'tools/bundle_submission.py'), str(main_path)]
@@ -576,7 +576,7 @@ int main() {
                                    check=True, timeout=120)
         require(completed.stdout == expected.code, 'Submission stdout/API differ')
         require_clean_bundle(expected, 'Private submission main')
-        require(expected.code.count('#line 1 "geometry/base.hpp"\n') == 1,
+        require(expected.code.count('#line 1 "geometry/float/base.hpp"\n') == 1,
                 'Submission main duplicated shared dependencies')
         require(str(main_path) not in expected.code, 'Submission exposed its absolute private path')
         output = private/'submission.cpp'

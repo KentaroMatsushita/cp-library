@@ -103,7 +103,7 @@
   const summary = document.getElementById('bundle-summary');
   const required = document.getElementById('bundle-required');
   const requiredCode = document.getElementById('bundle-required-code');
-  const defaults = ['geometry/halfplane.hpp', 'geometry/directed_line_enumeration.hpp'];
+  const defaults = ['geometry/float/base.hpp', 'geometry/directed_line_enumeration.hpp'];
   const parameters = new URL(location.href).searchParams;
   let selected = parameters.has('file') ? parameters.getAll('file').filter(Boolean) : defaults.slice();
   let data, objectURL;

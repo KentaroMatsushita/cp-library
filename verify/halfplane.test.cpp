@@ -1,4 +1,4 @@
-#include "geometry/halfplane.hpp"
+#include "geometry/float/base.hpp"
 #include <cassert>
 #include <iostream>
 #include <random>

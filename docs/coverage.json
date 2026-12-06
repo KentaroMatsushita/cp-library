@@ -60,13 +60,11 @@
     "modular/mod_arbitary.cpp"
   ],
   "verify/circle.test.cpp": [
-    "geometry/circle.hpp",
-    "geometry/base.hpp"
+    "geometry/float/base.hpp"
   ],
   "verify/geometry_algorithms.test.cpp": [
     "geometry/algorithms.hpp",
-    "geometry/base.hpp",
-    "geometry/convex.hpp"
+    "geometry/float/base.hpp"
   ],
   "verify/audit.test.cpp": [
     "tree/HLD.cpp",
@@ -75,41 +73,29 @@
     "data_structure/Wavelet_Matrix.cpp"
   ],
   "verify/geometry.test.cpp": [
-    "geometry/base.hpp",
-    "geometry/convex.hpp",
-    "geometry/halfplane.hpp"
+    "geometry/float/base.hpp"
   ],
   "verify/halfplane.test.cpp": [
-    "geometry/halfplane.hpp",
-    "geometry/base.hpp",
-    "geometry/convex.hpp"
+    "geometry/float/base.hpp"
   ],
   "verify/geometry_compat.test.cpp": [
-    "geometry/geometry.hpp",
-    "geometry/base.hpp",
-    "geometry/convex.hpp",
-    "geometry/halfplane.hpp",
-    "geometry/circle.hpp",
+    "geometry/float/geometry.hpp",
+    "geometry/float/base.hpp",
     "geometry/algorithms.hpp",
     "geometry/delaunay.hpp",
     "geometry/voronoi.hpp",
     "geometry/power_diagram.hpp"
   ],
   "verify/geometry_compat_reverse.test.cpp": [
-    "geometry/geometry.hpp",
-    "geometry/base.hpp",
-    "geometry/convex.hpp",
-    "geometry/halfplane.hpp",
-    "geometry/circle.hpp",
+    "geometry/float/geometry.hpp",
+    "geometry/float/base.hpp",
     "geometry/algorithms.hpp",
     "geometry/delaunay.hpp",
     "geometry/voronoi.hpp",
     "geometry/power_diagram.hpp"
   ],
   "verify/geometry_review.test.cpp": [
-    "geometry/base.hpp",
-    "geometry/convex.hpp",
-    "geometry/halfplane.hpp"
+    "geometry/float/base.hpp"
   ],
   "verify/modint1_standalone.test.cpp": [
     "modular/modint1.cpp"
@@ -119,32 +105,29 @@
   ],
   "verify/delaunay.test.cpp": [
     "geometry/delaunay.hpp",
-    "geometry/base.hpp"
+    "geometry/float/base.hpp"
   ],
   "verify/voronoi.test.cpp": [
     "geometry/voronoi.hpp",
     "geometry/delaunay.hpp",
-    "geometry/halfplane.hpp"
+    "geometry/float/base.hpp"
   ],
   "verify/voronoi_review.test.cpp": [
     "geometry/voronoi.hpp",
     "geometry/delaunay.hpp",
-    "geometry/halfplane.hpp"
+    "geometry/float/base.hpp"
   ],
   "verify/power_diagram.test.cpp": [
     "geometry/power_diagram.hpp",
-    "geometry/halfplane.hpp",
-    "geometry/circle.hpp",
-    "geometry/base.hpp"
+    "geometry/float/base.hpp"
   ],
   "verify/minimum_enclosing_circle.test.cpp": [
     "geometry/minimum_enclosing_circle.hpp",
-    "geometry/circle.hpp",
-    "geometry/base.hpp"
+    "geometry/float/base.hpp"
   ],
   "verify/maximum_inscribed_circle.test.cpp": [
     "geometry/maximum_inscribed_circle.hpp",
-    "geometry/base.hpp"
+    "geometry/float/base.hpp"
   ],
   "verify/kd_tree.test.cpp": [
     "data_structure/kd_tree.hpp"
@@ -153,18 +136,14 @@
     "geometry/directed_line_enumeration.hpp"
   ],
   "verify/halfplane_feasible.test.cpp": [
-    "geometry/halfplane.hpp",
-    "geometry/rational.hpp",
-    "fraction/rational.hpp",
-    "geometry/scalar.hpp",
-    "geometry/base.hpp"
+    "geometry/float/base.hpp",
+    "geometry/integer/base.hpp",
+    "fraction/rational.hpp"
   ],
   "verify/rational_algorithms.test.cpp": [
-    "geometry/convex.hpp",
+    "geometry/float/base.hpp",
     "geometry/algorithms.hpp",
     "data_structure/kd_tree.hpp",
-    "geometry/base.hpp",
-    "geometry/scalar.hpp",
     "fraction/rational.hpp"
   ],
   "verify/rational_topology.test.cpp": [
@@ -172,33 +151,28 @@
     "geometry/voronoi.hpp",
     "geometry/power_diagram.hpp",
     "geometry/directed_line_enumeration.hpp",
-    "geometry/halfplane.hpp",
-    "geometry/base.hpp",
-    "geometry/scalar.hpp",
+    "geometry/float/base.hpp",
     "fraction/rational.hpp"
   ],
   "verify/rational_circle.test.cpp": [
-    "geometry/circle.hpp",
+    "geometry/float/base.hpp",
     "geometry/minimum_enclosing_circle.hpp",
     "geometry/maximum_inscribed_circle.hpp",
-    "geometry/base.hpp",
-    "geometry/scalar.hpp",
     "fraction/rational.hpp"
   ],
   "verify/rational_compat.test.cpp": [
-    "geometry/geometry.hpp",
-    "geometry/rational.hpp",
+    "geometry/float/geometry.hpp",
+    "geometry/integer/base.hpp",
     "fraction/rational.hpp",
     "my_template.hpp"
   ],
   "verify/rational_type.test.cpp": [
     "fraction/rational_base.hpp",
     "fraction/rational.hpp",
-    "geometry/base.hpp",
-    "geometry/halfplane.hpp"
+    "geometry/float/base.hpp"
   ],
   "verify/scalar.test.cpp": [
-    "geometry/scalar.hpp"
+    "geometry/float/base.hpp"
   ],
   "verify/beam_search.test.cpp": [
     "heuristic/beam_search.hpp"

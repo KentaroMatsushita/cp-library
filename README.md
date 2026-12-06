@@ -10,12 +10,12 @@
 
 ## 幾何
 
-C++17 で使えます。実数版の基本テンプレートは `geometry/base.hpp` の1ファイルです。点・直線・線分・多角形・凸包・円・半平面交差を含むので、公開ページの **Copy** でそのまま貼り付けられます。整数・有理数の厳密版は `geometry/rational.hpp` を読み込むか、公開ページの **Bundle** で自前の有理数型ごとコピーできます。
+C++17 で使えます。実数版の基本テンプレートは `geometry/float/base.hpp` の1ファイルです。点・直線・線分・多角形・凸包・円・半平面交差を含むので、公開ページの **Copy** でそのまま貼り付けられます。整数・有理数の厳密版は `geometry/integer/base.hpp` を読み込むか、公開ページの **Bundle** で自前の有理数型ごとコピーできます。
 
-Delaunay は `geometry/delaunay.hpp`、Voronoi は `geometry/voronoi.hpp`、Power Diagram は `geometry/power_diagram.hpp` を必要に応じて追加します。`geometry/geometry.hpp` は従来の一括読み込み用です。
+Delaunay は `geometry/delaunay.hpp`、Voronoi は `geometry/voronoi.hpp`、Power Diagram は `geometry/power_diagram.hpp` を必要に応じて追加します。これらは実数版と厳密版で共用します。`geometry/float/geometry.hpp` は従来の一括読み込み用です。
 
 ```cpp
-#include "geometry/base.hpp"
+#include "geometry/float/base.hpp"
 using Geo = cp_geometry::RealGeometry<double>;
 // 精度を変えるなら double を long double または cp_geometry::Float128 に変更。
 Geo::Point a{0,0}, b{3,4};
@@ -26,7 +26,7 @@ auto region = Geo::half_plane_intersection({{-1,0,0},{0,-1,0},{1,0,3},{0,1,4}});
 ```
 
 ```cpp
-#include "geometry/rational.hpp"
+#include "geometry/integer/base.hpp"
 using Geo = cp_geometry::ExactGeometry<>;
 using Q = Geo::Rational;
 Geo::Line a({0,0},{3,1}), b({0,1},{3,0});
@@ -38,7 +38,7 @@ auto squared = p.distance2(q);
 両版で点の `dot`、`cross`、`norm2`、`distance2`、`perpendicular` をメンバー関数として使えます。向き判定、線分交差、射影、面積、内外判定、凸包は `Geo::` から呼べます。厳密版では整数座標も有理数として扱い、交点などで分数が出ても値を保持します。既定は Boost の多倍長整数で、`ExactGeometry<long long>` は固定幅です。実数版の既定は `long double` です。
 
 ```cpp
-#include "geometry/geometry.hpp"
+#include "geometry/float/geometry.hpp"
 namespace cg=cp_geometry;
 
 int main() {
@@ -64,8 +64,8 @@ int main() {
 幾何全体は `PointT<T>`、`LineT<T>`、`ConvexPolygonT<T>`、`CircleT<T>`、`VoronoiDiagramT<T>` 等で座標型を選べます。KD-tree は `cp_spatial::KDTree2DT<T>`。従来の名前は long double 版の別名です。
 
 ```cpp
-#include "geometry/rational.hpp"
-#include "geometry/geometry.hpp"
+#include "geometry/integer/base.hpp"
+#include "geometry/float/geometry.hpp"
 namespace cg=cp_geometry;
 using Q=cg::Rational;
 std::vector<cg::PointT<Q>> p{{0,0},{Q(1,3),0},{0,Q(1,7)}};
@@ -84,7 +84,7 @@ cg::PointT<F> a{strtoflt128("1.000000000000000000000000000001",nullptr),0};
 
 ```cpp
 #include "fraction/rational_base.hpp"
-#include "geometry/halfplane.hpp"
+#include "geometry/float/base.hpp"
 using Q=cp_arithmetic::Rational128; // RationalT<__int128>
 using P=cp_geometry::PointT<Q>;
 Q x(1,3), y(2,7);
@@ -166,12 +166,12 @@ python3 tools/check_docs.py
 python3 -m http.server 8000 --directory _site
 ```
 
-ローカルでも `python3 tools/bundle.py geometry/halfplane.hpp geometry/directed_line_enumeration.hpp -o bundled.cpp` のように複数指定できます。幾何全体なら `geometry/geometry.hpp`。標準ヘッダを先に読み込む場合だけ `--no-system-includes` を付けます。個別に作ったBundleを複数連結せず、同時に必要なものを1回でまとめてください。普通の浮動小数点の幾何にquadmathは不要で、`__float128` の数学関数を使う場合は貼付前の `quadmath.h` と `-lquadmath` が必要です。
+ローカルでも `python3 tools/bundle.py geometry/float/base.hpp geometry/directed_line_enumeration.hpp -o bundled.cpp` のように複数指定できます。幾何全体なら `geometry/float/geometry.hpp`。標準ヘッダを先に読み込む場合だけ `--no-system-includes` を付けます。個別に作ったBundleを複数連結せず、同時に必要なものを1回でまとめてください。普通の浮動小数点の幾何にquadmathは不要で、`__float128` の数学関数を使う場合は貼付前の `quadmath.h` と `-lquadmath` が必要です。
 
 普段は必要なヘッダを `#include` して開発し、提出時に main ごと展開する方法も使えます。
 
 ```cpp
-#include "geometry/halfplane.hpp"
+#include "geometry/float/base.hpp"
 #include "geometry/directed_line_enumeration.hpp"
 // あとは普段どおり main を書く
 ```

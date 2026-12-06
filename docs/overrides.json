@@ -25,29 +25,18 @@
   "graph/bi-connected-components.cpp": {
     "contract": "単純無向グラフ限定。bcは成分ごとの辺の頂点対。孤立頂点は辺集合に現れません。buildは結果を初期化して繰返し実行できます。平行辺には未対応。LowLink.cppと同名定義なので同時include不可。"
   },
-  "geometry/circle.hpp": {
-    "detail": "circle.html"
-  },
   "geometry/algorithms.hpp": {
     "detail": "geometry_algorithms.html"
   },
-  "geometry/base.hpp": {
+  "geometry/float/base.hpp": {
     "detail": "geometry.html",
     "title": "基本幾何テンプレート（半平面交差まで・1ファイル）",
     "summary": "点・直線・線分・多角形・凸包・円・半平面交差を含むC++17の1ファイルテンプレート。",
     "contract": "Copy でそのまま貼り付けられます。RealGeometry<T> の T は double、long double、cp_geometry::Float128。Float128 は GCC と -lquadmath が必要です。半平面の係数は a*x+b*y<=c。Delaunay、Voronoi、Power Diagram は個別ヘッダを読み込みます。",
-    "usage": "#include \"geometry/base.hpp\"\nusing Geo = cp_geometry::RealGeometry<double>;\nGeo::Point a{0,0}, b{3,4};\nauto length = Geo::distance(a,b);\nauto region = Geo::half_plane_intersection({{-1,0,0},{0,-1,0},{1,0,3},{0,1,4}});"
-  },
-  "geometry/convex.hpp": {
-    "detail": "geometry.html"
-  },
-  "geometry/halfplane.hpp": {
-    "detail": "geometry.html",
-    "summary": "ax+by<=c の半平面交差と、空集合・面積0・非零面積の3分類。有理数・binary128にも対応。",
-    "contract": "HalfPlaneT<T>{a,b,c} は a*x+b*y<=c。HalfPlane は long double の別名。half_plane_feasible は HalfPlaneFeasibility::EMPTY / DEGENERATE / POSITIVE_AREA を返し、非有界な直線・半直線も面積0に分類します。half_plane_intersection は従来どおり空・非有界・有界多角形・有界退化のRegionKindと実行可能点を返します。有理数では平方根・EPS・浮動変換を使いません。整数係数の便宜関数は geometry/rational.hpp。"
+    "usage": "#include \"geometry/float/base.hpp\"\nusing Geo = cp_geometry::RealGeometry<double>;\nGeo::Point a{0,0}, b{3,4};\nauto length = Geo::distance(a,b);\nauto region = Geo::half_plane_intersection({{-1,0,0},{0,-1,0},{1,0,3},{0,1,4}});"
   },
   ".vscode/geometry/geometry.hpp": {
-    "contract": "単独 include 可能。Geometry 名前空間を使い、グローバルな using namespace は出さない。T=long long の旧整数版で、積のオーバーフローと射影・交点の整数除算に注意。新規利用は geometry/base.hpp などの浮動小数点版を推奨。",
+    "contract": "単独 include 可能。Geometry 名前空間を使い、グローバルな using namespace は出さない。T=long long の旧整数版で、積のオーバーフローと射影・交点の整数除算に注意。新規利用は geometry/float/base.hpp などの浮動小数点版を推奨。",
     "usage": "#include \".vscode/geometry/geometry.hpp\"\nGeometry::Point a{1,2}, b{3,4};\nauto product=Geometry::dot(a,b);"
   },
   ".vscode/geometry/Points.cpp": {
@@ -75,15 +64,12 @@
   "geometry/directed_line_enumeration.hpp": {
     "detail": "directed_line_enumeration.html"
   },
-  "geometry/rational.hpp": {
+  "geometry/integer/base.hpp": {
     "detail": "scalar_types.html",
     "title": "平面幾何ライブラリ（整数・有理数の厳密版）",
     "summary": "整数と有理数の座標で、交点・射影・面積・凸包などを厳密に計算する入口。",
     "contract": "C++17。ExactGeometry<> の座標は多倍長有理数。入力には整数も使えます。距離は二乗、円は半径の二乗を使って厳密に保持できます。Boost の開発ヘッダが必要です。",
-    "usage": "#include \"geometry/rational.hpp\"\nusing Geo = cp_geometry::ExactGeometry<>;\nusing Q = Geo::Rational;\nGeo::Line a({0,0},{3,1}), b({0,1},{3,0});\nauto p = Geo::line_intersection(a,b); // (3/2, 1/2)\nauto dist2 = p.distance2({Q(1,3),Q(1,7)});"
-  },
-  "geometry/scalar.hpp": {
-    "detail": "scalar_types.html"
+    "usage": "#include \"geometry/integer/base.hpp\"\nusing Geo = cp_geometry::ExactGeometry<>;\nusing Q = Geo::Rational;\nGeo::Line a({0,0},{3,1}), b({0,1},{3,0});\nauto p = Geo::line_intersection(a,b); // (3/2, 1/2)\nauto dist2 = p.distance2({Q(1,3),Q(1,7)});"
   },
   "fraction/rational.hpp": {
     "detail": "scalar_types.html"

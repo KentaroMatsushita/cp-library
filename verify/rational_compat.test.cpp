@@ -1,6 +1,6 @@
 #include "my_template.hpp"
-#include "geometry/rational.hpp"
-#include "geometry/geometry.hpp"
+#include "geometry/integer/base.hpp"
+#include "geometry/float/geometry.hpp"
 #include <cassert>
 #include <type_traits>
 

@@ -30,11 +30,11 @@ bundler=Bundler()
 entries=sources()
 paths=sorted(set(entries)|{p for p in SUPPORT_FILES if not p.endswith('LICENSE')})
 selections=[[p] for p in entries]
-selections += [[],['geometry/halfplane.hpp','geometry/directed_line_enumeration.hpp'],
-    ['my_template.hpp','geometry/halfplane.hpp','geometry/directed_line_enumeration.hpp'],
-    ['geometry/geometry.hpp','geometry/base.hpp','geometry/halfplane.hpp'],
-    ['geometry/base.hpp','geometry/base.hpp'],
-    ['geometry/rational.hpp','geometry/voronoi.hpp','data_structure/kd_tree.hpp'],
+selections += [[],['geometry/float/base.hpp','geometry/directed_line_enumeration.hpp'],
+    ['my_template.hpp','geometry/float/base.hpp','geometry/directed_line_enumeration.hpp'],
+    ['geometry/float/geometry.hpp','geometry/float/base.hpp','geometry/float/base.hpp'],
+    ['geometry/float/base.hpp','geometry/float/base.hpp'],
+    ['geometry/integer/base.hpp','geometry/voronoi.hpp','data_structure/kd_tree.hpp'],
     ['heuristic/search.hpp','heuristic/beam_search.hpp','heuristic/search_common.hpp'],
     ['../../private.cpp'],['__proto__']]
 randomizer=random.Random(840127)
