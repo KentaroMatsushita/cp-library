@@ -61,7 +61,8 @@ template<class Integer> Integer gcd(Integer a,Integer b) {
 // An ordered field over a signed integer backend. Values are always reduced,
 // denominators positive, and zero is 0/1. Fixed backends check every intermediate
 // operation: an overflow may throw even when further cancellation would fit.
-template<class Integer> class RationalT {
+template<class Integer> struct RationalT {
+private:
     static_assert(std::numeric_limits<Integer>::is_integer && std::numeric_limits<Integer>::is_signed,
                   "RationalT needs a signed integer backend");
     using Magnitude=typename rational_detail::MagnitudeType<Integer>::Type;

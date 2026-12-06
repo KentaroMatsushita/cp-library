@@ -1,5 +1,4 @@
-#include "fraction/rational.hpp"
-#include "geometry/algorithms.hpp"
+#include "geometry/rational.hpp"
 #include "data_structure/kd_tree.hpp"
 #include <algorithm>
 #include <cassert>
@@ -18,6 +17,18 @@ using Polygon=cp_geometry::ConvexPolygonT<Q>;
 using Tree=cp_spatial::KDTree2DT<Q>;
 using Neighbor=cp_spatial::KDNeighbor2DT<Q>;
 using cp_geometry::Location;
+
+template<class Geo>
+void check_exact_geometry() {
+    using Rational = typename Geo::Rational;
+    const auto p=Geo::line_intersection({{0,0},{3,1}},{{0,1},{3,0}});
+    assert(p.x==Rational(3,2) && p.y==Rational(1,2));
+    assert(p.distance2({0,0})==Rational(5,2));
+    const auto hull=Geo::convex_hull({{0,0},{1,0},{0,Rational(1,3)}});
+    assert(Geo::polygon_area(hull)==Rational(1,6));
+    assert(Geo::contains(hull,{Rational(1,3),Rational(1,9)})==Location::inside);
+    assert(Geo::orientation({0,0},{1,0},{1,Rational(1,10000000000000LL)})==1);
+}
 
 Q fraction(long long numerator,long long denominator=1) {
     return Q(numerator)/Q(denominator);
@@ -190,6 +201,8 @@ void quad_precision() {
 } // namespace
 
 int main() {
+    check_exact_geometry<cp_geometry::ExactGeometry<>>();
+    check_exact_geometry<cp_geometry::ExactGeometry<long long>>();
     static_assert(std::is_same_v<cp_geometry::ConvexPolygon,cp_geometry::ConvexPolygonT<long double>>);
     static_assert(std::is_same_v<cp_spatial::KDTree2D,cp_spatial::KDTree2DT<long double>>);
     static_assert(std::is_same_v<decltype(cp_geometry::closest_pair(std::vector<P>{})->squared_distance),Q>);

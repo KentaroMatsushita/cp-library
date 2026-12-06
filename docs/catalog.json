@@ -1,10 +1,10 @@
 {
   "geometry/geometry.hpp": {
-    "title": "平面幾何ライブラリ（まとめて include）",
+    "title": "平面幾何ライブラリ（実数版）",
     "summary": "点・直線・凸多角形・半平面・円・最近点対・Minkowski 和・Delaunay・Voronoi・Power Diagram をまとめて読み込む。用途別のヘッダだけを使うこともでき、共通テンプレートには依存しない。",
     "complexity": "各モジュールによる。通常の Delaunay/Voronoi と矩形内の全セル O(N log N)、重み付き1セル O(N log N)、重み付き全セル O(N² log N)。",
     "contract": "C++17、cp_geometry 名前空間。判定結果は Location::outside/boundary/inside（旧 IN/ON/OUT 定数は廃止）。普段の my_template.hpp と両方の読み込み順序で併用テスト済み。型・関数は名前空間で修飾して使う。マクロの追加や退避・復元は行わないため、ライブラリ内の識別子と同名のマクロを定義しないこと。各ヘッダは必要な標準ヘッダと依存ヘッダを自分で読み込む。",
-    "usage": "#include \"geometry/geometry.hpp\"\nnamespace cg=cp_geometry;\ncg::Circle a({0,0},1), b({1,0},1);\nauto lens=cg::circle_overlap_area(a,b);\nstd::vector<cg::Point> square{{0,0},{2,0},{2,2},{0,2}};\nauto clipped=cg::circle_polygon_intersection_area(a,square);",
+    "usage": "#include \"geometry/geometry.hpp\"\nusing Geo = cp_geometry::RealGeometry<double>; // long double または cp_geometry::Float128 に切替可\nGeo::Point a{0,0}, b{3,4};\nauto length = Geo::distance(a,b);\nauto hull = Geo::convex_hull({a,b,{0,4}});\nauto area = Geo::polygon_area(hull);",
     "detail": "geometry.html",
     "tests": [
       "verify/geometry.test.cpp"

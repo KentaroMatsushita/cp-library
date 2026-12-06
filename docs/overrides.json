@@ -74,7 +74,11 @@
     "detail": "directed_line_enumeration.html"
   },
   "geometry/rational.hpp": {
-    "detail": "scalar_types.html"
+    "detail": "scalar_types.html",
+    "title": "平面幾何ライブラリ（整数・有理数の厳密版）",
+    "summary": "整数と有理数の座標で、交点・射影・面積・凸包などを厳密に計算する入口。",
+    "contract": "C++17。ExactGeometry<> の座標は多倍長有理数。入力には整数も使えます。距離は二乗、円は半径の二乗を使って厳密に保持できます。Boost の開発ヘッダが必要です。",
+    "usage": "#include \"geometry/rational.hpp\"\nusing Geo = cp_geometry::ExactGeometry<>;\nusing Q = Geo::Rational;\nGeo::Line a({0,0},{3,1}), b({0,1},{3,0});\nauto p = Geo::line_intersection(a,b); // (3/2, 1/2)\nauto dist2 = p.distance2({Q(1,3),Q(1,7)});"
   },
   "geometry/scalar.hpp": {
     "detail": "scalar_types.html"

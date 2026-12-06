@@ -16,7 +16,25 @@ vector<Point> brute_intersections(const vector<Point>& p,const Line& l) {
     sort(q.begin(),q.end(),[&](Point a,Point b){return dot(l.direction(),a)<dot(l.direction(),b);});
     return q;
 }
+template<class T>
+void check_real_geometry() {
+    using Geo = RealGeometry<T>;
+    typename Geo::Point a{0,0}, b{3,4};
+    static_assert(std::is_same_v<decltype(Geo::distance(a,b)),T>);
+    check(Geo::distance(a,b)==T(5));
+    check(b.distance2(a)==T(25));
+    const auto hull=Geo::convex_hull({a,b,{0,4},{1,3}});
+    check(hull.size()==3 && Geo::polygon_area(hull)==T(6));
+    check(Geo::contains(hull,{0,2})==Location::boundary);
+    check(Geo::segments_intersect({0,0},{2,2},{0,2},{2,0}));
+}
+
 int main() {
+    check_real_geometry<double>();
+    check_real_geometry<long double>();
+#if defined(__SIZEOF_FLOAT128__) && defined(QUADMATH_H)
+    check_real_geometry<Float128>();
+#endif
     constexpr Point origin;
     constexpr Point constructed(2,3);
     static_assert(origin.x==0 && origin.y==0);

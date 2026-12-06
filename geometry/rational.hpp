@@ -1,6 +1,12 @@
 #pragma once
 #include "../fraction/rational.hpp"
+#include "algorithms.hpp"
+#include "circle.hpp"
+#include "directed_line_enumeration.hpp"
 #include "halfplane.hpp"
+#include "minimum_enclosing_circle.hpp"
+#include "power_diagram.hpp"
+#include "voronoi.hpp"
 
 namespace cp_geometry {
 using Rational = cp_arithmetic::Rational;
@@ -9,6 +15,16 @@ using RationalLine = LineT<Rational>;
 using RationalHalfPlane = HalfPlaneT<Rational>;
 using RationalConvexPolygon = ConvexPolygonT<Rational>;
 using IntegerHalfPlane = HalfPlaneT<long long>;
+
+// Integer coordinates are accepted directly. Division uses exact rationals.
+template<class Integer = boost::multiprecision::cpp_int>
+struct ExactGeometry : detail::GeometryTypes<cp_arithmetic::RationalT<Integer>> {
+    using Rational = cp_arithmetic::RationalT<Integer>;
+    using HalfPlane = HalfPlaneT<Rational>;
+    using SquaredCircle = SquaredCircleT<Rational>;
+    using VoronoiDiagram = VoronoiDiagramT<Rational>;
+    using PowerSite = PowerSiteT<Rational>;
+};
 
 // Integer input, exact rational intermediates; no fixed-width products or floats.
 template<class Integer> HalfPlaneFeasibility half_plane_feasible_integer(

@@ -10,7 +10,29 @@
 
 ## 幾何
 
-C++20 で検証、`cp_geometry` 名前空間。用途に応じて `geometry/base.hpp`（基本）、`convex.hpp`（凸多角形）、`halfplane.hpp`（半平面）、`circle.hpp`（円）、`algorithms.hpp`（最近点対等）を単独 include できます。全体は `geometry/geometry.hpp`。共通テンプレートには依存しません。新しいヘッダは C++17 でも使用できます。
+C++17 で使えます。実数版は `geometry/geometry.hpp`、整数・有理数の厳密版は `geometry/rational.hpp` を読み込みます。それぞれの公開ページの **Bundle** で、依存ヘッダもまとめてコピーできます。
+
+```cpp
+#include "geometry/geometry.hpp"
+using Geo = cp_geometry::RealGeometry<double>;
+// 精度を変えるなら double を long double または cp_geometry::Float128 に変更。
+Geo::Point a{0,0}, b{3,4};
+auto length = Geo::distance(a,b);                 // 5
+auto hull = Geo::convex_hull({a,b,{0,4},{1,3}});
+auto area = Geo::polygon_area(hull);               // 6
+```
+
+```cpp
+#include "geometry/rational.hpp"
+using Geo = cp_geometry::ExactGeometry<>;
+using Q = Geo::Rational;
+Geo::Line a({0,0},{3,1}), b({0,1},{3,0});
+auto p = Geo::line_intersection(a,b);              // (3/2, 1/2)
+auto q = Geo::Point{Q(1,3),Q(1,7)};
+auto squared = p.distance2(q);
+```
+
+両版で点の `dot`、`cross`、`norm2`、`distance2`、`perpendicular` をメンバー関数として使えます。向き判定、線分交差、射影、面積、内外判定、凸包は `Geo::` から呼べます。厳密版では整数座標も有理数として扱い、交点などで分数が出ても値を保持します。既定は Boost の多倍長整数で、`ExactGeometry<long long>` は固定幅です。実数版の既定は `long double` です。
 
 ```cpp
 #include "geometry/geometry.hpp"
@@ -72,7 +94,7 @@ auto state=cp_geometry::half_plane_feasible(h);
 
 交点・多角形面積・距離の二乗・Delaunay/Voronoi/Power・半平面・有向点対列挙等は有理数のまま厳密に計算します。平方根やπが必要な円の共通面積・最大内接円等は有理数入力から long double の近似値を返します。最小包含円は中心と半径の二乗なら厳密に返せます。O記号は算術・比較回数で、整数のビット長のコストが加わります。
 
-`__float128` は計算と戻り値を binary128 のまま保ちます。GCC と libquadmath を使い、`g++ -std=c++20 -O2 main.cpp -lquadmath` でコンパイルします。通常の許容幅は1e-30。任意精度版には Boost 開発ヘッダが必要です（Ubuntu: `sudo apt install libboost-dev`）。テンプレートの衝突マクロは `test` → `CP_BIT_TEST`、`vv` → `CP_DECLARE_VEC2` へ変更しました。
+`__float128` は計算と戻り値を binary128 のまま保ちます。GCC と libquadmath を使い、`g++ -std=c++17 -O2 main.cpp -lquadmath` でコンパイルします。通常の許容幅は1e-30。厳密版のヘッダには Boost 開発ヘッダが必要です（Ubuntu なら `sudo apt install libboost-dev`）。テンプレートの衝突マクロは `test` → `CP_BIT_TEST`、`vv` → `CP_DECLARE_VEC2` へ変更しました。
 
 ## Voronoi / Delaunay
 
